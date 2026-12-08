@@ -1,0 +1,73 @@
+[
+  {
+    "report_id": "sample-0",
+    "date": "2026-12-01",
+    "total_notes": 30,
+    "total_violations": 12,
+    "per_purpose": {
+      "Design/Imaginary Garden": {
+        "notes_count": 20,
+        "violations": 11
+      },
+      "Design/Imaginary Meadow": {
+        "notes_count": 10,
+        "violations": 1
+      }
+    }
+  },
+  {
+    "report_id": "sample-1",
+    "date": "2026-12-02",
+    "total_notes": 31,
+    "total_violations": 11,
+    "per_purpose": {
+      "Design/Imaginary Garden": {
+        "notes_count": 21,
+        "violations": 10
+      },
+      "Design/Imaginary Meadow": {
+        "notes_count": 10,
+        "violations": 1
+      }
+    }
+  },
+  {
+    "report_id": "sample-2",
+    "date": "2026-12-03",
+    "total_notes": 32,
+    "total_violations": 10,
+    "per_purpose": {}
+  },
+  {
+    "report_id": "sample-3",
+    "date": "2026-12-04",
+    "total_notes": 33,
+    "total_violations": 9,
+    "per_purpose": {
+      "Design/Imaginary Garden": {
+        "notes_count": 23,
+        "violations": 8
+      },
+      "Design/Imaginary Meadow": {
+        "notes_count": 10,
+        "violations": 1
+      }
+    }
+  },
+  {
+    "report_id": "sample-4",
+    "date": "2026-12-05",
+    "total_notes": 34,
+    "total_violations": 8,
+    "per_purpose": {
+      "Design/Imaginary Garden": {
+        "notes_count": 24,
+        "violations": 7
+      },
+      "Design/Imaginary Meadow": {
+        "notes_count": 10,
+        "violations": 1
+      }
+    }
+  }
+]

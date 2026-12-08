@@ -1,0 +1,593 @@
+{
+  "schema_version": 1,
+  "report_id": "sample-2026-12-08",
+  "generated_at": "2026-12-08T18:30:00+09:00",
+  "knowledge_commit": "fictional",
+  "remote_control_url": null,
+  "thresholds": {
+    "notes_count": 20,
+    "agents_chars": 3000,
+    "note_chars": 1500,
+    "decisions_chars": 3000
+  },
+  "skipped_purposes": [
+    {
+      "path": "Design/Imaginary Harbor",
+      "reason": "架空の未コミット変更"
+    }
+  ],
+  "metrics": {
+    "purposes": [
+      {
+        "path": "Design/Imaginary Garden",
+        "category": "Design",
+        "notes_count": 24,
+        "agents_chars": 3200,
+        "decisions_chars": 4000,
+        "violations": 7,
+        "oversized_notes": [
+          {
+            "file": "notes/fictional-log.md",
+            "chars": 1800
+          }
+        ]
+      },
+      {
+        "path": "Design/Imaginary Meadow",
+        "category": "Design",
+        "notes_count": 10,
+        "agents_chars": 1400,
+        "decisions_chars": 900,
+        "violations": 1,
+        "oversized_notes": []
+      }
+    ],
+    "other_agents": [
+      {
+        "path": "AGENTS.md",
+        "chars": 1200
+      }
+    ],
+    "violations_by_type": {
+      "R04": 1,
+      "R10": 1,
+      "R02": 1,
+      "R11": 1,
+      "R06": 1,
+      "R08": 1,
+      "J01": 1,
+      "J02": 1
+    },
+    "output_folders": [
+      {
+        "path": "@/Outputs/Programs/Fictional Lantern/archive",
+        "files": 240,
+        "bytes": 2800000,
+        "duplicate_files": 100,
+        "timestamped_ratio": 0.95,
+        "oldest": "2026-10-01",
+        "newest": "2026-12-08",
+        "writer": "fictional-writer.js",
+        "proposed": true
+      },
+      {
+        "path": "@/Outputs/Programs/Fictional Beacon/export",
+        "files": 110,
+        "bytes": 94000,
+        "duplicate_files": 0,
+        "timestamped_ratio": 0,
+        "oldest": "2026-11-01",
+        "newest": "2026-12-08",
+        "writer": null,
+        "proposed": false
+      }
+    ],
+    "recurring": [
+      {
+        "scope": "Design/Imaginary Garden",
+        "code": "R02",
+        "executed_in": [
+          "sample-01"
+        ],
+        "recurred_in": [
+          "sample-02",
+          "sample-03",
+          "sample-04"
+        ],
+        "count": 3,
+        "proposed": true
+      },
+      {
+        "scope": "Design/Imaginary Meadow",
+        "code": "R07",
+        "executed_in": [
+          "sample-02"
+        ],
+        "recurred_in": [
+          "sample-04"
+        ],
+        "count": 1,
+        "proposed": false
+      }
+    ]
+  },
+  "proposals": [
+    {
+      "id": "A01",
+      "key": "fictional-0",
+      "code": "R04",
+      "type": "sample",
+      "severity": "high",
+      "status": "new",
+      "default_action": "execute",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の履歴を分割する",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "confirmed",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "missing"
+      },
+      "rule_change": [
+        {
+          "file": "Design/Imaginary Garden/AGENTS.md",
+          "heading": "架空の規則",
+          "kind": "add",
+          "before": "",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": false
+        }
+      ]
+    },
+    {
+      "id": "A02",
+      "key": "fictional-1",
+      "code": "R10",
+      "type": "sample",
+      "severity": "medium",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "@/Outputs/Programs/Fictional Lantern/archive",
+      "title": "架空の出力フォルダを整理する",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "program",
+        "confidence": "estimated",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": "架空の保存処理で重複を検出するよう修正します。",
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "ambiguous"
+      },
+      "rule_change": [
+        {
+          "file": "Design/Imaginary Garden/AGENTS.md",
+          "heading": "架空の規則",
+          "kind": "replace",
+          "before": "架空の古い規則",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": false
+        }
+      ]
+    },
+    {
+      "id": "A03",
+      "key": "fictional-2",
+      "code": "R02",
+      "type": "sample",
+      "severity": "low",
+      "status": "reproposed",
+      "default_action": "rules",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の説明を短くする",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": {
+        "executed_in": [
+          "sample-01"
+        ],
+        "recurred_in": [
+          "sample-02",
+          "sample-03",
+          "sample-04"
+        ],
+        "count": 3
+      },
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "unknown",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "contradictory"
+      },
+      "rule_change": [
+        {
+          "file": "@/fictional-preferences.txt",
+          "heading": "架空の規則",
+          "kind": "add",
+          "before": "",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": true
+        }
+      ]
+    },
+    {
+      "id": "A04",
+      "key": "fictional-3",
+      "code": "R11",
+      "type": "sample",
+      "severity": "high",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の再発問題を確認する",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": {
+        "executed_in": [
+          "sample-01"
+        ],
+        "recurred_in": [
+          "sample-02",
+          "sample-03",
+          "sample-04"
+        ],
+        "count": 3
+      },
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "confirmed",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "wrong"
+      },
+      "rule_change": [
+        {
+          "file": "Design/Imaginary Garden/AGENTS.md",
+          "heading": "架空の規則",
+          "kind": "replace",
+          "before": "架空の古い規則",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": false
+        }
+      ]
+    },
+    {
+      "id": "A05",
+      "key": "fictional-4",
+      "code": "R06",
+      "type": "sample",
+      "severity": "medium",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の名前を整える",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "estimated",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "not_read"
+      },
+      "rule_change": [
+        {
+          "file": "Design/Imaginary Garden/AGENTS.md",
+          "heading": "架空の規則",
+          "kind": "add",
+          "before": "",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": false
+        }
+      ]
+    },
+    {
+      "id": "A06",
+      "key": "fictional-5",
+      "code": "R08",
+      "type": "sample",
+      "severity": "low",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の参照を更新する",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "unknown",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "ignored"
+      },
+      "rule_change": [
+        {
+          "file": "Design/Imaginary Garden/AGENTS.md",
+          "heading": "架空の規則",
+          "kind": "replace",
+          "before": "架空の古い規則",
+          "after": "架空の新しい規則。再発時は原因を調べます。",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manual": false
+        }
+      ]
+    },
+    {
+      "id": "A07",
+      "key": "fictional-6",
+      "code": "J01",
+      "type": "sample",
+      "severity": "high",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空のメモを見直す",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "unknown",
+        "confidence": "confirmed",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": null,
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "missing"
+      },
+      "rule_change": null
+    },
+    {
+      "id": "A08",
+      "key": "fictional-7",
+      "code": "J02",
+      "type": "sample",
+      "severity": "medium",
+      "status": "rejected",
+      "default_action": "reject",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の移動案",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": null,
+      "rule_change": null
+    },
+    {
+      "id": "A09",
+      "key": "fictional-8",
+      "code": "J03",
+      "type": "sample",
+      "severity": "low",
+      "status": "ignored",
+      "default_action": "ignore",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の統合案",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": null,
+      "rule_change": null
+    }
+  ],
+  "last_execution": {
+    "report_id": "sample-old",
+    "executed_at": "2026-12-01T18:00:00+09:00",
+    "results": [
+      {
+        "id": "A01",
+        "title": "架空の前回提案",
+        "result": "done",
+        "detail": "架空の実行結果",
+        "rule_result": "done",
+        "rule_detail": "架空のプリファレンス指示を貼り直してください"
+      },
+      {
+        "id": "A02",
+        "result": "skipped",
+        "detail": "架空の変更を検出"
+      },
+      {
+        "id": "A03",
+        "result": "failed",
+        "detail": "架空の失敗"
+      }
+    ]
+  }
+}

@@ -1,0 +1,113 @@
+import {useEffect,useRef,useState} from 'react';
+import {registerSW} from 'virtual:pwa-register';
+import type {Action,Draft,Settings,Snapshot} from './types';
+import {db,defaults,sourceKey,draftKey,blankDraft} from './db';
+import {connectionTest,load,LoadError,parseReport} from './api';
+import {actions,actionNames,allowed,chosen,claudeURL,errorMessage,filterProposals,instruction,initial,schemaSupported,severityFilters,statusFilters} from './logic';
+import {Chart} from './Chart';
+import {Current} from './Current';
+import {ProposalCard} from './ProposalCard';
+import sampleRaw from '../tests/fixtures/latest.json';
+import sampleHistory from '../tests/fixtures/history.json';
+import pkg from '../package.json';
+const time=(s:string)=>new Date(s).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+type Tab='推移'|'現状'|'提案'|'指示文'|'設定';
+export function App(){
+ const [tab,setTab]=useState<Tab>('設定'),[settings,setSettings]=useState<Settings>(defaults),[form,setForm]=useState<Settings>(defaults);
+ const [snap,setSnap]=useState<Snapshot>(),[draft,setDraft]=useState<Draft>(blankDraft('')),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
+ const [message,setMessage]=useState(''),[storageMessage,setStorageMessage]=useState(''),[saveState,setSaveState]=useState('保存済み');
+ const [sf,setSf]=useState('active'),[vf,setVf]=useState('all'),[update,setUpdate]=useState<null|(()=>Promise<void>)>(null),[manualCopy,setManualCopy]=useState(false);
+ const copyRef=useRef<HTMLTextAreaElement>(null),draftRef=useRef(draft),snapRef=useRef(snap),settingsRef=useRef(settings);
+ const queue=useRef(Promise.resolve()),generation=useRef(0),editing=useRef(false);
+ function persistDraft(next:Draft){
+  draftRef.current=next;setDraft(next);setSaveState('保存中');
+  queue.current=queue.current.catch(()=>{}).then(async()=>{await db.drafts.put(next);if(draftRef.current===next)setSaveState('保存済み');}).catch(()=>{setSaveState('保存失敗');setStorageMessage('端末内に保存できません。画面を閉じる前に指示文をコピーしてください。');});
+ }
+ async function show(next:Snapshot){
+  await queue.current;
+  const d=await db.drafts.get(draftKey(next))??blankDraft(draftKey(next));
+  snapRef.current=next;setSnap(next);draftRef.current=d;setDraft(d);setSaveState('保存済み');
+ }
+ useEffect(()=>{
+  let active=true;
+  (async()=>{try{const s=await db.settings.get('main')??defaults;if(!active)return;settingsRef.current=s;setSettings(s);setForm({...s,token:''});const cached=await db.snapshots.get(sourceKey(s));if(cached){await show(cached);setTab('推移');setMessage('保存済みの報告書を表示しています');}setReady(true);if(s.token)void refresh(s,cached);}catch{setReady(true);setStorageMessage('端末内ストレージを開けません。ブラウザの設定を確認してください。');}})();
+  const requestUpdate=registerSW({onNeedRefresh(){setUpdate(()=>async()=>{if(editing.current){setMessage('備考の入力を終えてから更新してください');return;}await queue.current;await requestUpdate(true);});},onOfflineReady(){}});
+  return ()=>{active=false;};
+ },[]);
+ async function refresh(s=settingsRef.current,previous=snapRef.current){
+  if(!s.token){setTab('設定');setMessage('設定でトークンを保存するか、サンプルを表示してください');return;}
+  const gen=generation.current;
+  setBusy(true);
+  try{
+   const old=previous?.source===sourceKey(s)&&!previous.sample?previous:undefined;
+   const next=await load(s,old);
+   if(gen!==generation.current)return;
+   await db.snapshots.put(next);await show(next);setTab(t=>t==='設定'?'推移':t);
+   setMessage(old?.report.report_id===next.report.report_id?'最新の報告書です':`新しい報告書があります（${time(next.report.generated_at)}）`);
+  }catch(e){if(gen!==generation.current)return;setMessage(errorMessage(e instanceof LoadError?e.status:422));}
+  finally{if(gen===generation.current)setBusy(false);}
+ }
+ async function saveSettings(){
+  setBusy(true);
+  try{
+   const s={...form,owner:form.owner.trim(),repo:form.repo.trim(),branch:form.branch.trim(),token:form.token.trim()||settings.token,claudeUrl:form.claudeUrl.trim()};
+   if(!s.owner||!s.repo||!s.branch){setMessage('所有者・リポジトリ・ブランチを入力してください');return;}
+   if(s.claudeUrl&&!claudeURL(s.claudeUrl)){setMessage('URLは https://claude.ai/code/… の形式で入力してください');return;}
+   await db.settings.put({...s,id:'main'});generation.current++;settingsRef.current=s;setSettings(s);setForm({...s,token:''});
+   if(snapRef.current?.source!==sourceKey(s)){snapRef.current=undefined;setSnap(undefined);draftRef.current=blankDraft('');setDraft(blankDraft(''));const saved=await db.snapshots.get(sourceKey(s));if(saved)await show(saved);}
+   await navigator.storage?.persist?.().catch(()=>false);
+   setMessage('設定を保存しました');
+  }catch{setStorageMessage('設定を保存できません。ブラウザのストレージ設定を確認してください');}
+  finally{setBusy(false);}
+ }
+ async function eraseToken(){
+  try{const s={...settingsRef.current,token:''};await db.settings.put({...s,id:'main'});generation.current++;settingsRef.current=s;setSettings(s);setForm({...s,token:''});setMessage('トークンを消去しました');}catch{setStorageMessage('トークンを消去できませんでした');}
+ }
+ function choose(id:string,a:Action){persistDraft({...draftRef.current,choices:{...draftRef.current.choices,[id]:a}});}
+ function note(id:string,value:string){persistDraft({...draftRef.current,notes:{...draftRef.current.notes,[id]:value}});}
+ const r=snap?.report,visible=r?filterProposals(r.proposals,sf,vf):[];
+ const text=r?instruction(r,draft):'';
+ const url=claudeURL(r?.remote_control_url)??claudeURL(settings.claudeUrl);
+ async function copy(open:boolean){
+  try{await navigator.clipboard.writeText(text);setMessage(open?'Claudeアプリで貼り付けて送信してください':'コピーしました');if(open&&url){window.alert('Claudeアプリで貼り付けて送信してください');window.location.assign(url);}}
+  catch{setManualCopy(true);setMessage('自動コピーできません。選択された指示文を手でコピーしてください');requestAnimationFrame(()=>{copyRef.current?.focus();copyRef.current?.select();copyRef.current?.setSelectionRange(0,text.length);});}
+ }
+ function bulk(a:Action|'reset'){
+  const choices={...draftRef.current.choices};for(const p of visible){if(a==='reset')choices[p.id]=initial(p);else if(allowed(p,a))choices[p.id]=a;}
+  persistDraft({...draftRef.current,choices});
+ }
+ function jump(id:string){setSf('all');setVf('all');setTab('提案');requestAnimationFrame(()=>document.getElementById('proposal-'+id)?.focus());}
+ async function sample(){try{const s:Snapshot={id:'sample',source:'sample',sample:true,report:parseReport(sampleRaw),history:sampleHistory,fetchedAt:new Date().toISOString()};await show(s);setTab('推移');setMessage('架空データのサンプルを表示しています');}catch{setStorageMessage('サンプルを開けません。ストレージを確認してください');}}
+ return <div className="app" onFocusCapture={e=>{editing.current=e.target instanceof HTMLTextAreaElement;}} onBlurCapture={()=>{editing.current=false;}}>
+ <header><div className="brand"><span className="mark">K</span><div><h1>Knowledge Report</h1><p>知識の状態を見て、次の一手を決める</p></div></div><div className="report-line"><span>{r?<>{snap?.sample&&<b>サンプル · </b>}{r.report_id}<br/>{time(r.generated_at)}</>:'報告書を接続してください'}</span><button disabled={busy||!ready} onClick={()=>void refresh()}>{busy?'読込中':'更新'}</button></div></header>
+ {update&&<aside className="update">新しいバージョンがあります <button onClick={()=>void update()}>アプリを更新</button></aside>}
+ {message&&<p className="notice" role="status">{message}</p>}{storageMessage&&<p className="warning" role="alert">{storageMessage}</p>}
+ {snap&&<p className="freshness">{time(snap.fetchedAt)}に取得した内容です{snap.sample?'（架空データ）':''}</p>}
+ {r&&!schemaSupported(r.schema_version)&&<p className="warning" role="alert">アプリの更新が必要です。分かる範囲だけ表示しています。</p>}
+ <main>
+ {!ready?<p>端末内の保存内容を確認しています…</p>:<>
+ {tab==='設定'?<section className="panel"><h2>接続設定</h2><p>報告書は読み取り専用で取得します。トークンはこの端末のIndexedDBに保存します。</p>
+ <label>GitHubトークン<input type="password" autoComplete="off" value={form.token} placeholder={settings.token?settings.token.slice(0,4)+'••••••••（保存済み）':'トークンを貼り付け'} onChange={e=>setForm({...form,token:e.target.value})}/></label>
+ <p className="muted">fine-grained token：knowledge-reports の Contents: Read-only</p>
+ {(['owner','repo','branch','claudeUrl'] as const).map((k,i)=><label key={k}>{['所有者','リポジトリ','ブランチ','Claude Codeを開くURL（手動）'][i]}<input value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
+ <div className="buttons"><button className="primary" disabled={busy} onClick={()=>void saveSettings()}>設定を保存</button><button disabled={busy} onClick={()=>void eraseToken()}>トークンを消去</button><button disabled={busy||!settings.token} onClick={async()=>{setBusy(true);try{await connectionTest(settings);setMessage('接続に成功しました');}catch(e){setMessage(errorMessage(e instanceof LoadError?e.status:422));}finally{setBusy(false);}}}>接続テスト</button>{!settings.token&&<button onClick={()=>void sample()}>サンプルを表示</button>}</div>
+ <details open><summary>進め方・使用方法</summary><ol><li>トークンを保存して「更新」で報告書を取得します。</li><li>推移と現状を確認し、提案ごとに判断します。</li><li>指示文を確認してコピーし、Claude Codeに貼り付けて送信します。</li></ol><p>選択と備考は報告書ごとに保存します。サイトデータを消すと端末内のトークン・判断も消えます。</p></details><p className="version">アプリ v{pkg.version}</p></section>
+ :!r?<section className="panel"><h2>報告書がありません</h2><p>設定から接続するか、架空データのサンプルを表示してください。</p><button onClick={()=>setTab('設定')}>設定を開く</button></section>
+ :tab==='推移'?<><div className="overview"><div><small>notes総数</small><b>{r.metrics.purposes.reduce((n,p)=>n+p.notes_count,0)}</b></div><div><small>違反件数</small><b>{Object.values(r.metrics.violations_by_type).reduce((n,v)=>n+v,0)}</b></div></div><Chart history={snap!.history}/></>
+ :tab==='現状'?<Current report={r} jump={jump}/>
+ :tab==='提案'?<><section className="panel"><h2>提案の判断</h2><div className="help"><p>実行＝修正する</p><p>指示変更＝修正し、さらに同じ問題が起きないよう指示（AGENTS.md・CLAUDE.md・プリファレンス指示など）を変える</p><p>保留＝今回は判断しない（次回また出る）</p><p>却下＝この方法では直さない（ファイルが変われば再提案）</p><p>修正不要＝このままでよい（今後は提案しない）</p><p>指示変更で、備考に「指示だけ」と書くと修正はせず指示だけ変える</p></div>
+ <label>状態<select value={sf} onChange={e=>setSf(e.target.value)}>{statusFilters.map(([value,name])=><option key={value} value={value}>{name} {filterProposals(r.proposals,value,vf).length}件</option>)}</select></label>
+ <label>重要度<select value={vf} onChange={e=>setVf(e.target.value)}>{severityFilters.map(([value,name])=><option key={value} value={value}>{name} {filterProposals(r.proposals,sf,value).length}件</option>)}</select></label>
+ <p>{visible.length}件を表示 · <span role="status" data-testid="draft-status">{saveState}</span></p><div className="buttons"><button onClick={()=>bulk('execute')}>表示中を全て実行</button><button onClick={()=>bulk('hold')}>表示中を全て保留</button><button onClick={()=>bulk('reset')}>表示中を初期状態に戻す</button></div></section>
+ {visible.map(p=><ProposalCard key={p.id} p={p} d={draft} choose={choose} note={note}/>)}{!visible.length&&<p>該当する提案はありません</p>}</>
+ :<section className="panel"><h2>Claude Codeへの指示文</h2><label>全体の備考<textarea rows={3} value={draft.general} onChange={e=>persistDraft({...draftRef.current,general:e.target.value})}/></label>
+ <p>{actions.map(a=>actionNames[a]+r.proposals.filter(p=>chosen(p,draft)===a).length+'件').join('・')}（うち非表示{r.proposals.length-visible.length}件）</p>
+ {r.proposals.some(p=>chosen(p,draft)==='rules')&&<p className="warning">AGENTS.md・CLAUDE.md・プリファレンス指示が変わります。［指示変更の内容を見る］で確認しましたか</p>}
+ <pre className="instruction">{text}</pre>{manualCopy&&<label>手動コピー用<textarea ref={copyRef} readOnly value={text} rows={12}/></label>}
+ <div className="buttons"><button className="primary" onClick={()=>void copy(false)}>コピー</button><button disabled={!url} onClick={()=>void copy(true)}>コピーしてClaude Codeを開く</button></div>{!url&&<p className="hint">報告書または設定に、有効なClaude CodeのURLが必要です。</p>}
+ <p className="muted">{saveState} · フィルターで非表示の提案も全て含めています。</p></section>}
+ </>}
+ </main>
+ <nav aria-label="メインナビゲーション">{(['推移','現状','提案','指示文','設定'] as Tab[]).map((v,i)=><button key={v} aria-current={tab===v?'page':undefined} onClick={()=>{setTab(v);window.scrollTo(0,0);}}><span aria-hidden="true">{['◷','▤','☑','▧','⚙'][i]}</span>{v}</button>)}</nav>
+ </div>;
+}
