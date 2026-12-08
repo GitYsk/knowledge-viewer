@@ -23,5 +23,5 @@ export type Report={
  last_execution:null|{report_id:string;executed_at:string;results:{id:string;title?:string;result:string;detail:string;rule_result?:string;rule_detail?:string}[]};
 };
 export type Settings={token:string;owner:string;repo:string;branch:string;claudeUrl:string};
-export type Draft={id:string;choices:Record<string,Action>;notes:Record<string,string>;general:string};
+export type Draft={id:string;choices:Record<string,Action>;notes:Record<string,string>;general:string;reviewed?:Record<string,boolean>;openGroups?:Record<string,boolean>};
 export type Snapshot={id:string;report:Report;history:HistoryPoint[];fetchedAt:string;source:string;sample:boolean};

@@ -1,4 +1,4 @@
-# Knowledge Viewer v0.1.0
+# Knowledge Viewer v0.2.0
 
 A mobile Japanese PWA for reading private Knowledge maintenance reports. The public repository contains fictional fixtures only. Report generation and Knowledge modification belong to the separate Claude Code implementation.
 
@@ -6,7 +6,7 @@ A mobile Japanese PWA for reading private Knowledge maintenance reports. The pub
 
 1. Open https://gitysk.github.io/knowledge-viewer/ in Chrome.
 2. In Settings, create and paste a GitHub fine-grained personal access token restricted to the private reports repository, with Contents: Read-only. Save, run the connection test, then refresh.
-3. Review Trends and Current State, then choose one action per proposal.
+3. Review Trends and the expandable category summaries in Current State. Open a proposal group, choose an action and mark proposals as reviewed to collapse their details. Review state does not change the command.
 4. Review the generated command, copy it, and paste/send it in Claude Code. The optional Claude URL must use https://claude.ai/code/...
 5. Use Chrome's Add to Home screen / Install app command.
 
@@ -29,7 +29,7 @@ Playwright uses Chromium by default. Run npx playwright install chromium first i
 
 ## Persistence and security
 
-The token, last successful report/history pair, and per-report decisions are stored in the dedicated knowledge-viewer-v1 IndexedDB database. Cache identities include owner, repository and branch. A new report starts with its own defaults. The token input is a password field; saved values expose only the first four characters. Token deletion removes the persisted credential. No credential is written to URLs, logs, source, localStorage, error messages or the Service Worker cache.
+The token, last successful report/history pair, and per-report decisions are stored in the dedicated knowledge-viewer-v1 IndexedDB database. Cache identities include owner, repository and branch. Group expansion and review state are saved per report. On upgrade to v0.2.0 the existing IndexedDB database is migrated in place, retaining credentials, reports, decisions and notes. A new report starts with its own defaults. The token input is a password field; saved values expose only the first four characters. Token deletion removes the persisted credential. No credential is written to URLs, logs, source, localStorage, error messages or the Service Worker cache.
 
 The Service Worker precaches the app shell only and has no GitHub API caching route. HTTP API requests use no-store and reject redirects. A failed read retains the last complete report/history pair and displays its original acquisition time. Same-report refreshes do not request history again.
 

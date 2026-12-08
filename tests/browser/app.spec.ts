@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import report from '../fixtures/latest.json' with {type:'json'};
 import history from '../fixtures/history.json' with {type:'json'};
+const group=(page:import('@playwright/test').Page,name:RegExp)=>page.getByRole('button',{name}).and(page.locator('.group-summary'));
+const tab=(page:import('@playwright/test').Page,name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
 test.beforeEach(async({context})=>{await context.grantPermissions(['clipboard-read','clipboard-write']);});
 test('mobile tabs, persisted decisions, clipboard, offline cache and report boundary',async({page})=>{
  let reportData={...report};let historyRequests=0;
@@ -20,6 +22,8 @@ test('mobile tabs, persisted decisions, clipboard, offline cache and report boun
  await page.getByRole('button',{name:'更新',exact:true}).click();await expect(page.getByText('最新の報告書です',{exact:true})).toBeVisible();expect(historyRequests).toBe(1);
  for(const tab of ['現状','提案','指示文']){await page.getByRole('navigation').getByRole('button',{name:tab,exact:true}).click();await expect(page.locator('main')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=384)).toBe(true);}
  await page.getByRole('navigation').getByRole('button',{name:'提案',exact:true}).click();
+ await group(page,/^AGENTS\.mdが3,000字超/).click();
+ await group(page,/^decisions\.mdが3,000字超/).click();
  const card=page.getByRole('article',{name:/^A03 /});
  await card.getByRole('button',{name:'指示だけ',exact:true}).click();
  await expect(card.getByLabel('項目ごとの備考')).toHaveValue('指示だけ');
@@ -28,6 +32,7 @@ test('mobile tabs, persisted decisions, clipboard, offline cache and report boun
  await page.getByRole('navigation').getByRole('button',{name:'提案',exact:true}).click();
  await expect(card.getByLabel('項目ごとの備考')).toHaveValue('指示だけ'); await expect(page.getByRole('article',{name:/^A01 /}).getByRole('button',{name:/却下/})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('combobox',{name:'状態',exact:true}).selectOption('ignored');
+ await group(page,/^統合した方がよいnotes/).click();
  await expect(page.getByRole('article',{name:/^A09 /}).getByRole('button',{name:'保留',exact:true})).toBeDisabled();
  await page.getByRole('navigation').getByRole('button',{name:'指示文',exact:true}).click();
  await page.getByRole('button',{name:'コピー',exact:true}).click();
@@ -44,6 +49,8 @@ test('mobile tabs, persisted decisions, clipboard, offline cache and report boun
  await expect(page.getByText('sample-next',{exact:false}).first()).toBeVisible();
  await page.getByRole('navigation').getByRole('button',{name:'提案',exact:true}).click();
  await page.getByRole('combobox',{name:'状態',exact:true}).selectOption('all');
+ await expect(group(page,/^AGENTS\.mdが3,000字超/)).toHaveAttribute('aria-expanded','false');
+ await group(page,/^AGENTS\.mdが3,000字超/).click();
  await expect(card.getByLabel('項目ごとの備考')).toHaveValue('');
 });
 test('sample mode, current tables, cause details and proposal links',async({page})=>{
@@ -51,12 +58,24 @@ test('sample mode, current tables, cause details and proposal links',async({page
  await expect(page.getByRole('heading',{name:'蓄積と問題の推移'})).toBeVisible(); await page.screenshot({path:'test-results/Mobile_ver01.png',fullPage:true});
  await page.getByRole('navigation').getByRole('button',{name:'現状',exact:true}).click();
  for(const title of ['ファイルの多いフォルダ','繰り返し発生している問題'])await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
- await page.getByRole('button',{name:'提案あり',exact:true}).click();
+ const folders=page.locator('section').filter({has:page.getByRole('heading',{name:'ファイルの多いフォルダ',exact:true})});
+ await expect(folders.getByRole('table')).toHaveCount(0);
+ await folders.locator('summary').filter({hasText:'Programs'}).click();
+ const row=folders.getByRole('row').filter({hasText:'Fictional Lantern/archive'});
+ const toggle=row.getByRole('button',{name:'パスを表示'});
+ const label=row.getByText('Fictional Lantern/archive',{exact:true});
+ const left=await toggle.boundingBox(),right=await label.boundingBox();
+ expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x);
+ expect(Math.abs(left!.y+left!.height/2-right!.y-right!.height/2)).toBeLessThan(2);
+ await toggle.click();
+ await expect(row.getByText('「LLM_folder/Outputs/Programs/Fictional Lantern/archive」',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(384);
+ await row.getByRole('button',{name:'提案あり',exact:true}).click();
  await expect(page.getByRole('article',{name:/^A02 /})).toBeFocused();
- await expect(page.getByText('プログラムの修正が必要（Codexに依頼）',{exact:true})).toBeVisible();
+ await expect(page.getByRole('article',{name:/^A02 /}).getByText('プログラムの修正が必要（Codexに依頼）',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=384)).toBe(true);
  await page.getByRole('navigation').getByRole('button',{name:'設定',exact:true}).click();
- await expect(page.getByText('アプリ v0.1.0',{exact:true})).toBeVisible();
+ await expect(page.getByText('アプリ v0.2.0',{exact:true})).toBeVisible();
 });
 test('manual copy fallback and no URL button',async({page})=>{
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('denied'))}}));
@@ -96,4 +115,91 @@ test('offline shell, API cache exclusion and persisted token deletion',async({pa
  await page.getByRole('navigation').getByRole('button',{name:'設定',exact:true}).click();
  await expect(page.getByRole('button',{name:'サンプルを表示',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'接続テスト',exact:true})).toBeDisabled();
+});
+test('review state collapses details, persists, and a linked jump reveals them in dark mode',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.route('https://api.github.com/**',route=>route.fulfill({json:route.request().url().includes('/history.json')?history:report}));
+ await page.goto('./');
+ await page.getByLabel('GitHubトークン',{exact:true}).fill('fictional-browser-credential');
+ await page.getByRole('button',{name:'設定を保存',exact:true}).click();
+ await expect(page.getByText('設定を保存しました',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'更新',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'蓄積と問題の推移'})).toBeVisible();
+ await tab(page,'提案');
+ const heading=group(page,/^ファイルが多すぎるフォルダ/);
+ const card=page.getByRole('article',{name:/^A02 /});
+ await expect(card).toHaveCount(0);
+ await heading.click();
+ const before=await card.evaluate(e=>getComputedStyle(e).backgroundColor);
+ await card.getByRole('checkbox',{name:'確認済み'}).check();
+ await expect(card.getByText('✓ 確認済み',{exact:true})).toBeVisible();
+ await expect(card.getByRole('heading',{name:'理由',exact:true})).toHaveCount(0);
+ await expect(card).not.toHaveCSS('background-color',before);
+ await expect(heading).toContainText('確認済み 1/2');
+ await expect(page.getByTestId('draft-status')).toHaveText('保存済み');
+ await page.reload();
+ await tab(page,'提案');
+ await expect(card.getByRole('checkbox',{name:'確認済み'})).toBeChecked();
+ await tab(page,'現状');
+ const folders=page.locator('section').filter({has:page.getByRole('heading',{name:'ファイルの多いフォルダ',exact:true})});
+ await folders.locator('summary').filter({hasText:'Programs'}).click();
+ await folders.getByRole('button',{name:'提案あり',exact:true}).click();
+ await expect(card).toBeFocused();
+ await expect(card.getByRole('heading',{name:'理由',exact:true})).toBeVisible();
+ await expect(card.getByRole('checkbox',{name:'確認済み'})).toBeChecked();
+ await card.getByRole('checkbox',{name:'確認済み'}).uncheck();
+ await expect(card).toHaveCSS('background-color',before);
+ await expect(card.getByRole('heading',{name:'理由',exact:true})).toBeVisible();
+ await expect(card.getByText('✓ 確認済み',{exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(384);
+});
+test('settings instructions open by default only for token setup and can all be toggled',async({page})=>{
+ await page.goto('./');
+ const help=page.locator('main details');
+ await expect(help).toHaveCount(3);
+ await expect(help.nth(0)).toHaveJSProperty('open',true);
+ await expect(help.nth(1)).toHaveJSProperty('open',false);
+ await expect(help.nth(2)).toHaveJSProperty('open',false);
+ for(let index=0;index<3;index++){
+  await help.nth(index).locator('summary').click();
+  await expect(help.nth(index)).toHaveJSProperty('open',index!==0);
+  await help.nth(index).locator('summary').click();
+ }
+ await page.getByLabel('GitHubトークン',{exact:true}).fill('fictional-browser-credential');
+ await page.getByRole('button',{name:'設定を保存',exact:true}).click();
+ await expect(page.getByText('設定を保存しました',{exact:true})).toBeVisible();
+ await expect(page.locator('main details[open]')).toHaveCount(0);
+});
+
+test('loads a version 1 database through the normal app entry point',async({page})=>{
+ const source=JSON.stringify(['GitYsk','knowledge-reports','main']);
+ const draftId=JSON.stringify([source,report.report_id]);
+ await page.route('**/knowledge-viewer/migration-fixture',route=>route.fulfill({contentType:'text/html',body:'<html><title>Migration fixture</title></html>'}));
+ await page.route('https://api.github.com/**',route=>route.abort());
+ await page.goto('./migration-fixture');
+ await page.evaluate(({source,draftId,report,history})=>new Promise<void>((resolve,reject)=>{
+  const request=indexedDB.open('knowledge-viewer-v1',10);
+  request.onupgradeneeded=()=>{
+   const legacy=request.result;
+   legacy.createObjectStore('settings',{keyPath:'id'}).put({id:'main',owner:'GitYsk',repo:'knowledge-reports',branch:'main',claudeUrl:'',token:'fictional-old-token'});
+   legacy.createObjectStore('snapshots',{keyPath:'id'}).put({id:source,source,report,history,fetchedAt:report.generated_at,sample:false});
+   legacy.createObjectStore('drafts',{keyPath:'id'}).put({id:draftId,choices:{A02:'execute'},notes:{A02:'既存の備考'},general:'既存の全体備考'});
+  };
+  request.onsuccess=()=>{request.result.close();resolve();};
+  request.onerror=()=>reject(request.error);
+ }),{source,draftId,report,history});
+ await page.goto('./');
+ await expect(page.getByRole('heading',{name:'蓄積と問題の推移'})).toBeVisible();
+ await tab(page,'提案');
+ const heading=group(page,/^ファイルが多すぎるフォルダ/);
+ await expect(heading).toHaveAttribute('aria-expanded','false');
+ await heading.click();
+ const card=page.getByRole('article',{name:/^A02 /});
+ await expect(card.getByLabel('項目ごとの備考')).toHaveValue('既存の備考');
+ await expect(card.getByRole('button',{name:'✓ 実行',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(card.getByRole('checkbox',{name:'確認済み'})).not.toBeChecked();
+ await tab(page,'指示文');
+ await expect(page.getByLabel('全体の備考')).toHaveValue('既存の全体備考');
+ await tab(page,'設定');
+ await expect(page.getByLabel('GitHubトークン',{exact:true})).toHaveAttribute('placeholder',/fict••/);
 });

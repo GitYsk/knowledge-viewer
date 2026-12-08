@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import fixture from './fixtures/latest.json';
-import {actions,allowed,chosen,filterProposals,instruction,sortProposals,toggleRulesOnly,schemaSupported,errorMessage,claudeURL} from '../src/logic';
+import {actions,allowed,chosen,filterProposals,groupProposals,instruction,sortProposals,toggleRulesOnly,schemaSupported,errorMessage,claudeURL} from '../src/logic';
 import {parseReport} from '../src/api';
 import {blankDraft} from '../src/db';
 const r=parseReport(fixture);
@@ -25,8 +25,34 @@ describe('fixed command format',()=>{
  });
 });
 describe('filtering and sorting',()=>{
- it('places ignored last and sorts severity then ID',()=>{expect(sortProposals([...r.proposals].reverse()).map(p=>p.id)).toEqual(['A01','A04','A07','A02','A05','A03','A06','A08','A09']);});
- it('combines filters and yields counts for each selection',()=>{expect(filterProposals(r.proposals,'active','all')).toHaveLength(7);expect(filterProposals(r.proposals,'new','high')).toHaveLength(3);expect(filterProposals(r.proposals,'reproposed','medium')).toHaveLength(0);expect(filterProposals(r.proposals,'recurring','all')).toHaveLength(2);});
+ it('places ignored last and sorts severity then ID',()=>{expect(sortProposals([...r.proposals].reverse()).map(p=>p.id)).toEqual(['A04','A01','A02','A05','A03','A06','A07','A10','A08','A09']);});
+ it('combines filters and yields counts for each selection',()=>{expect(filterProposals(r.proposals,'active','all')).toHaveLength(8);expect(filterProposals(r.proposals,'new','high')).toHaveLength(3);expect(filterProposals(r.proposals,'reproposed','medium')).toHaveLength(0);expect(filterProposals(r.proposals,'recurring','all')).toHaveLength(2);});
 });
 it('detects unsupported schema and maps safe Japanese errors',()=>{expect(schemaSupported(1)).toBe(true);expect(schemaSupported(2)).toBe(false);expect(schemaSupported('1')).toBe(false);expect(errorMessage(422)).toContain('形式');expect(errorMessage(401)).toContain('期限切れ');expect(errorMessage(403)).toContain('Read-only');expect(errorMessage(404)).toContain('見つかりません');expect(errorMessage(0)).toContain('保存済み');});
 it('allows only Claude Code HTTPS URLs',()=>{expect(claudeURL('https://claude.ai/code/session')).toBeTruthy();for(const v of ['javascript:alert(1)','https://claude.ai.evil.test/code/x','http://claude.ai/code/x','https://name:secret@claude.ai/code/x'])expect(claudeURL(v)).toBeNull();});
+it('groups filtered proposals, keeps totals, and omits empty groups',()=>{
+ const groups=groupProposals(r.proposals,'active','medium');
+ expect(groups.find(g=>g.code==='R10')).toMatchObject({total:2,proposals:[{id:'A02'}]});
+ expect(groups.some(g=>g.code==='J03')).toBe(false);
+ expect(groupProposals(r.proposals,'active','all').find(g=>g.code==='R10')?.proposals.map(p=>p.id)).toEqual(['A02','A10']);
+});
+it('uses all five sorting priorities and ranks groups by their best visible proposal',()=>{
+ const base=r.proposals[0];
+ const variants=[
+  {...base,id:'A01',code:'X',severity:'high' as const,rule_change:null},
+  {...base,id:'A02',code:'Y',severity:'low' as const},
+  {...base,id:'A03',code:'Y',severity:'high' as const},
+  {...base,id:'A04',code:'X',severity:'high' as const,recurrence:r.proposals[2].recurrence},
+  {...base,id:'A05',code:'X',severity:'high' as const,recurrence:r.proposals[2].recurrence},
+  {...base,id:'A06',code:'Z',status:'ignored' as const},
+ ];
+ expect(sortProposals(variants).map(p=>p.id)).toEqual(['A04','A05','A03','A02','A01','A06']);
+ expect(groupProposals(variants,'all','all').map(g=>g.code)).toEqual(['X','Y','Z']);
+});
+it('keeps commands, decisions and filter counts independent of review state',()=>{
+ const d=blankDraft('test');d.choices.A02='execute';
+ const reviewed={...d,reviewed:{A02:true,A03:true},openGroups:{R10:true}};
+ expect(instruction(r,reviewed)).toBe(instruction(r,d));
+ expect(r.proposals.map(p=>chosen(p,reviewed))).toEqual(r.proposals.map(p=>chosen(p,d)));
+ expect(groupProposals(r.proposals,'active','all').flatMap(g=>g.proposals)).toHaveLength(8);
+});

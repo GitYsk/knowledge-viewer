@@ -7,3 +7,24 @@ it('persists report-specific choices and isolates reports and repositories',asyn
  expect((await db.drafts.get(a.id))?.notes.A01).toBe('指示だけ');expect(await db.drafts.get('repository-a/report-2')).toBeUndefined();
  expect(sourceKey(defaults)).not.toBe(sourceKey({...defaults,repo:'another-repo'}));await db.delete();
 });
+it('upgrades the version 1 database in place and retains credentials, snapshots, choices and notes',async()=>{
+ const {default:Dexie}=await import('dexie');
+ const {Store}=await import('../src/db');
+ const name='test-v1-migration';
+ const legacy=new Dexie(name);
+ legacy.version(1).stores({settings:'id',snapshots:'id',drafts:'id'});
+ const original={id:'report-1',choices:{A02:'execute'},notes:{A02:'既存の備考'},general:'全体の備考'};
+ const settings={...defaults,id:'main',token:'fictional-migration-token'};
+ const snapshot={id:'snapshot',report:{report_id:'report-1'}};
+ await legacy.table('drafts').put(original);
+ await legacy.table('settings').put(settings);
+ await legacy.table('snapshots').put(snapshot);
+ legacy.close();
+ const upgraded=new Store(name);
+ try{
+  expect(await upgraded.drafts.get(original.id)).toEqual({...original,reviewed:{},openGroups:{}});
+  expect(upgraded.verno).toBe(2);
+  expect(await upgraded.settings.get('main')).toEqual(settings);
+  expect(await upgraded.snapshots.get(snapshot.id)).toEqual(snapshot);
+ }finally{await upgraded.delete();}
+});

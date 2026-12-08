@@ -40,17 +40,30 @@
         "decisions_chars": 900,
         "violations": 1,
         "oversized_notes": []
+      },
+      {
+        "path": "Class/Imaginary Seminar",
+        "category": "Class",
+        "notes_count": 10,
+        "agents_chars": 1400,
+        "decisions_chars": 900,
+        "violations": 1,
+        "oversized_notes": []
       }
     ],
     "other_agents": [
       {
         "path": "AGENTS.md",
         "chars": 1200
+      },
+      {
+        "path": "Class/AGENTS.md",
+        "chars": 3100
       }
     ],
     "violations_by_type": {
       "R04": 1,
-      "R10": 1,
+      "R10": 2,
       "R02": 1,
       "R11": 1,
       "R06": 1,
@@ -80,6 +93,17 @@
         "newest": "2026-12-08",
         "writer": null,
         "proposed": false
+      },
+      {
+        "path": "@/Outputs/3D Models/Fictional Sculpture/export",
+        "files": 110,
+        "bytes": 94000,
+        "duplicate_files": 0,
+        "timestamped_ratio": 0,
+        "oldest": "2026-11-01",
+        "newest": "2026-12-08",
+        "writer": null,
+        "proposed": true
       }
     ],
     "recurring": [
@@ -563,6 +587,51 @@
       ],
       "recurrence": null,
       "cause": null,
+      "rule_change": null
+    },
+    {
+      "id": "A10",
+      "key": "fictional-sculpture",
+      "code": "R10",
+      "type": "sample",
+      "severity": "low",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "@/Outputs/3D Models/Fictional Sculpture/export",
+      "title": "架空の模型フォルダを整理する",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "@/Outputs/3D Models/Fictional Sculpture/export",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": {
+        "summary": "架空の原因の説明です。",
+        "origin": "program",
+        "confidence": "estimated",
+        "evidence": [
+          "架空の検証記録（実ファイルは存在しません）"
+        ],
+        "program_fix": "架空の保存処理で重複を検出するよう修正します。",
+        "rule_location": [
+          {
+            "file": "Design/Imaginary Garden/AGENTS.md",
+            "heading": "架空の規則",
+            "text": "架空の指示です。"
+          }
+        ],
+        "rule_issue": "ambiguous"
+      },
       "rule_change": null
     }
   ],

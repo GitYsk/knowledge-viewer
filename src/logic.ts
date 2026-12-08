@@ -6,7 +6,27 @@ export const ruleIssues:Record<string,string>={missing:'指示が無い',ambiguo
 export function allowed(p:Proposal,a:Action){if(!actions.includes(a))return false;return (p.status==='rejected'||p.status==='ignored')?['reject','execute','ignore'].includes(a):a!=='rules'||!!p.rule_change?.length;}
 export function initial(p:Proposal):Action{return allowed(p,p.default_action)?p.default_action:p.status==='rejected'?'reject':p.status==='ignored'?'ignore':'hold';}
 export function chosen(p:Proposal,d:Draft):Action{const a=d.choices[p.id];return a&&allowed(p,a)?a:initial(p);}
-export function sortProposals(ps:Proposal[]){const s={new:0,reproposed:0,rejected:1,ignored:2};const v={high:0,medium:1,low:2};return [...ps].sort((a,b)=>s[a.status]-s[b.status]||v[a.severity]-v[b.severity]||a.id.localeCompare(b.id,undefined,{numeric:true}));}
+export const severityRank={high:0,medium:1,low:2};
+export const severityLabels={high:'高',medium:'中',low:'低'};
+const statusRank={new:0,reproposed:0,rejected:1,ignored:2};
+export function sortProposals(proposals:Proposal[]){
+  return [...proposals].sort((a,b)=>statusRank[a.status]-statusRank[b.status]
+    || Number(allowed(b,'rules'))-Number(allowed(a,'rules'))
+    || severityRank[a.severity]-severityRank[b.severity]
+    || Number(Boolean(b.recurrence))-Number(Boolean(a.recurrence))
+    || a.id.localeCompare(b.id,undefined,{numeric:true}));
+}
+export function groupProposals(all:Proposal[],status:string,severity:string){
+  const totals=new Map<string,number>();
+  for(const p of all) totals.set(p.code,(totals.get(p.code)??0)+1);
+  const groups=new Map<string,Proposal[]>();
+  for(const p of filterProposals(all,status,severity)){
+    const group=groups.get(p.code);
+    if(group) group.push(p);
+    else groups.set(p.code,[p]);
+  }
+  return [...groups].map(([code,proposals])=>({code,proposals,total:totals.get(code)!}));
+}
 export const statusFilters=[['active','今回の提案＋再提案'],['new','今回の提案'],['rejected','一度却下した提案'],['reproposed','却下後にファイルが変更されたことによる再提案'],['ignored','修正不要にした提案'],['recurring','再発している提案'],['all','全ての提案']] as const;
 export const severityFilters=[['all','全て'],['high','高だけ'],['medium','高＋中']] as const;
 export function filterProposals(ps:Proposal[],status:string,severity:string){return sortProposals(ps).filter(p=>(status==='all'||(status==='active'?['new','reproposed'].includes(p.status):status==='recurring'?(p.recurrence?.count??0)>0:p.status===status))&&(severity==='all'||severity==='high'&&p.severity==='high'||severity==='medium'&&p.severity!=='low'));}

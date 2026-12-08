@@ -3,10 +3,11 @@ import {registerSW} from 'virtual:pwa-register';
 import type {Action,Draft,Settings,Snapshot} from './types';
 import {db,defaults,sourceKey,draftKey,blankDraft} from './db';
 import {connectionTest,load,LoadError,parseReport} from './api';
-import {actions,actionNames,allowed,chosen,claudeURL,errorMessage,filterProposals,instruction,initial,schemaSupported,severityFilters,statusFilters} from './logic';
+import {actions,actionNames,allowed,chosen,claudeURL,errorMessage,filterProposals,groupProposals,codes,severityRank,severityLabels,instruction,initial,schemaSupported,severityFilters,statusFilters} from './logic';
 import {Chart} from './Chart';
 import {Current} from './Current';
 import {ProposalCard} from './ProposalCard';
+import {SettingsHelp} from './SettingsHelp';
 import sampleRaw from '../tests/fixtures/latest.json';
 import sampleHistory from '../tests/fixtures/history.json';
 import pkg from '../package.json';
@@ -17,6 +18,8 @@ export function App(){
  const [snap,setSnap]=useState<Snapshot>(),[draft,setDraft]=useState<Draft>(blankDraft('')),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
  const [message,setMessage]=useState(''),[storageMessage,setStorageMessage]=useState(''),[saveState,setSaveState]=useState('保存済み');
  const [sf,setSf]=useState('active'),[vf,setVf]=useState('all'),[update,setUpdate]=useState<null|(()=>Promise<void>)>(null),[manualCopy,setManualCopy]=useState(false);
+ const [jumpTarget,setJumpTarget]=useState<{draftId:string;id:string}>();
+ const pendingFocus=useRef(false);
  const copyRef=useRef<HTMLTextAreaElement>(null),draftRef=useRef(draft),snapRef=useRef(snap),settingsRef=useRef(settings);
  const queue=useRef(Promise.resolve()),generation=useRef(0),editing=useRef(false);
  function persistDraft(next:Draft){
@@ -66,6 +69,13 @@ export function App(){
  function choose(id:string,a:Action){persistDraft({...draftRef.current,choices:{...draftRef.current.choices,[id]:a}});}
  function note(id:string,value:string){persistDraft({...draftRef.current,notes:{...draftRef.current.notes,[id]:value}});}
  const r=snap?.report,visible=r?filterProposals(r.proposals,sf,vf):[];
+ const groups=r?groupProposals(r.proposals,sf,vf):[];
+ useEffect(()=>{
+  if(tab==='提案'&&jumpTarget?.draftId===draft.id&&pendingFocus.current){
+   document.getElementById('proposal-'+jumpTarget.id)?.focus();
+   pendingFocus.current=false;
+  }
+ },[tab,jumpTarget,draft.id]);
  const text=r?instruction(r,draft):'';
  const url=claudeURL(r?.remote_control_url)??claudeURL(settings.claudeUrl);
  async function copy(open:boolean){
@@ -76,7 +86,26 @@ export function App(){
   const choices={...draftRef.current.choices};for(const p of visible){if(a==='reset')choices[p.id]=initial(p);else if(allowed(p,a))choices[p.id]=a;}
   persistDraft({...draftRef.current,choices});
  }
- function jump(id:string){setSf('all');setVf('all');setTab('提案');requestAnimationFrame(()=>document.getElementById('proposal-'+id)?.focus());}
+ function setReviewed(ids:string[],checked:boolean){
+  const reviewed={...draftRef.current.reviewed};
+  for(const id of ids) reviewed[id]=checked;
+  if(ids.includes(jumpTarget?.id??'')) setJumpTarget(undefined);
+  persistDraft({...draftRef.current,reviewed});
+ }
+ function toggleGroup(code:string){
+  const openGroups={...draftRef.current.openGroups};
+  openGroups[code]=!Object.hasOwn(openGroups,code)||!openGroups[code];
+  if(!openGroups[code]) setJumpTarget(undefined);
+  persistDraft({...draftRef.current,openGroups});
+ }
+ function jump(id:string){
+  const proposal=r?.proposals.find(p=>p.id===id);
+  if(!proposal)return;
+  persistDraft({...draftRef.current,openGroups:{...draftRef.current.openGroups,[proposal.code]:true}});
+  pendingFocus.current=true;
+  setJumpTarget({draftId:draftRef.current.id,id});
+  setSf('all');setVf('all');setTab('提案');
+ }
  async function sample(){try{const s:Snapshot={id:'sample',source:'sample',sample:true,report:parseReport(sampleRaw),history:sampleHistory,fetchedAt:new Date().toISOString()};await show(s);setTab('推移');setMessage('架空データのサンプルを表示しています');}catch{setStorageMessage('サンプルを開けません。ストレージを確認してください');}}
  return <div className="app" onFocusCapture={e=>{editing.current=e.target instanceof HTMLTextAreaElement;}} onBlurCapture={()=>{editing.current=false;}}>
  <header><div className="brand"><span className="mark">K</span><div><h1>Knowledge Report</h1><p>知識の状態を見て、次の一手を決める</p></div></div><div className="report-line"><span>{r?<>{snap?.sample&&<b>サンプル · </b>}{r.report_id}<br/>{time(r.generated_at)}</>:'報告書を接続してください'}</span><button disabled={busy||!ready} onClick={()=>void refresh()}>{busy?'読込中':'更新'}</button></div></header>
@@ -88,18 +117,30 @@ export function App(){
  {!ready?<p>端末内の保存内容を確認しています…</p>:<>
  {tab==='設定'?<section className="panel"><h2>接続設定</h2><p>報告書は読み取り専用で取得します。トークンはこの端末のIndexedDBに保存します。</p>
  <label>GitHubトークン<input type="password" autoComplete="off" value={form.token} placeholder={settings.token?settings.token.slice(0,4)+'••••••••（保存済み）':'トークンを貼り付け'} onChange={e=>setForm({...form,token:e.target.value})}/></label>
- <p className="muted">fine-grained token：knowledge-reports の Contents: Read-only</p>
+ <p className="muted">fine-grained token：knowledge-reports の Contents: Read-only<br/>作り方は下の「1. GitHubトークンの作り方」</p>
  {(['owner','repo','branch','claudeUrl'] as const).map((k,i)=><label key={k}>{['所有者','リポジトリ','ブランチ','Claude Codeを開くURL（手動）'][i]}<input value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
  <div className="buttons"><button className="primary" disabled={busy} onClick={()=>void saveSettings()}>設定を保存</button><button disabled={busy} onClick={()=>void eraseToken()}>トークンを消去</button><button disabled={busy||!settings.token} onClick={async()=>{setBusy(true);try{await connectionTest(settings);setMessage('接続に成功しました');}catch(e){setMessage(errorMessage(e instanceof LoadError?e.status:422));}finally{setBusy(false);}}}>接続テスト</button>{!settings.token&&<button onClick={()=>void sample()}>サンプルを表示</button>}</div>
- <details open><summary>進め方・使用方法</summary><ol><li>トークンを保存して「更新」で報告書を取得します。</li><li>推移と現状を確認し、提案ごとに判断します。</li><li>指示文を確認してコピーし、Claude Codeに貼り付けて送信します。</li></ol><p>選択と備考は報告書ごとに保存します。サイトデータを消すと端末内のトークン・判断も消えます。</p></details><p className="version">アプリ v{pkg.version}</p></section>
+ <SettingsHelp key={Boolean(settings.token)?'saved':'empty'} tokenSaved={Boolean(settings.token)}/><p className="version">アプリ v{pkg.version}</p></section>
  :!r?<section className="panel"><h2>報告書がありません</h2><p>設定から接続するか、架空データのサンプルを表示してください。</p><button onClick={()=>setTab('設定')}>設定を開く</button></section>
  :tab==='推移'?<><div className="overview"><div><small>notes総数</small><b>{r.metrics.purposes.reduce((n,p)=>n+p.notes_count,0)}</b></div><div><small>違反件数</small><b>{Object.values(r.metrics.violations_by_type).reduce((n,v)=>n+v,0)}</b></div></div><Chart history={snap!.history}/></>
  :tab==='現状'?<Current report={r} jump={jump}/>
  :tab==='提案'?<><section className="panel"><h2>提案の判断</h2><div className="help"><p>実行＝修正する</p><p>指示変更＝修正し、さらに同じ問題が起きないよう指示（AGENTS.md・CLAUDE.md・プリファレンス指示など）を変える</p><p>保留＝今回は判断しない（次回また出る）</p><p>却下＝この方法では直さない（ファイルが変われば再提案）</p><p>修正不要＝このままでよい（今後は提案しない）</p><p>指示変更で、備考に「指示だけ」と書くと修正はせず指示だけ変える</p></div>
  <label>状態<select value={sf} onChange={e=>setSf(e.target.value)}>{statusFilters.map(([value,name])=><option key={value} value={value}>{name} {filterProposals(r.proposals,value,vf).length}件</option>)}</select></label>
  <label>重要度<select value={vf} onChange={e=>setVf(e.target.value)}>{severityFilters.map(([value,name])=><option key={value} value={value}>{name} {filterProposals(r.proposals,sf,value).length}件</option>)}</select></label>
- <p>{visible.length}件を表示 · <span role="status" data-testid="draft-status">{saveState}</span></p><div className="buttons"><button onClick={()=>bulk('execute')}>表示中を全て実行</button><button onClick={()=>bulk('hold')}>表示中を全て保留</button><button onClick={()=>bulk('reset')}>表示中を初期状態に戻す</button></div></section>
- {visible.map(p=><ProposalCard key={p.id} p={p} d={draft} choose={choose} note={note}/>)}{!visible.length&&<p>該当する提案はありません</p>}</>
+ <p>{visible.length}件を表示 · <span role="status" data-testid="draft-status">{saveState}</span></p><div className="buttons"><button onClick={()=>bulk('execute')}>表示中を全て実行</button><button onClick={()=>bulk('hold')}>表示中を全て保留</button><button onClick={()=>bulk('reset')}>表示中を初期状態に戻す</button><button onClick={()=>setReviewed(visible.map(p=>p.id),true)}>表示中を全て確認済みにする</button><button onClick={()=>setReviewed(visible.map(p=>p.id),false)}>表示中の確認済みを全て外す</button></div></section>
+ {groups.map(({code,proposals,total})=>{
+  const open=Object.hasOwn(draft.openGroups??{},code)&&draft.openGroups?.[code];
+  const highest=proposals.reduce((best,p)=>severityRank[p.severity]<severityRank[best]?p.severity:best,proposals[0].severity);
+  const breakdown=actions.map(a=>({a,count:proposals.filter(p=>chosen(p,draft)===a).length})).filter(v=>v.count);
+  const recurrences=proposals.filter(p=>p.recurrence).length;
+  return <section className="proposal-group" key={code}>
+   <button className="group-summary" aria-expanded={Boolean(open)} onClick={()=>toggleGroup(code)}>
+    <strong>{codes[code]??code} · {proposals.length}件{proposals.length!==total&&'（全'+total+'件）'}</strong>
+    <span>最高 {severityLabels[highest]} · 指示変更可 {proposals.filter(p=>allowed(p,'rules')).length} · {recurrences>0&&('再発 '+recurrences+' · ')}確認済み {proposals.filter(p=>draft.reviewed?.[p.id]).length}/{proposals.length} · {breakdown.map(v=>actionNames[v.a]+v.count).join('・')}</span>
+   </button>
+   {open&&proposals.map(p=><ProposalCard key={p.id} p={p} d={draft} choose={choose} note={note} review={(id,checked)=>setReviewed([id],checked)} showDetail={jumpTarget?.draftId===draft.id&&jumpTarget.id===p.id}/>)}
+  </section>;
+ })}{!visible.length&&<p>該当する提案はありません</p>}</>
  :<section className="panel"><h2>Claude Codeへの指示文</h2><label>全体の備考<textarea rows={3} value={draft.general} onChange={e=>persistDraft({...draftRef.current,general:e.target.value})}/></label>
  <p>{actions.map(a=>actionNames[a]+r.proposals.filter(p=>chosen(p,draft)===a).length+'件').join('・')}（うち非表示{r.proposals.length-visible.length}件）</p>
  {r.proposals.some(p=>chosen(p,draft)==='rules')&&<p className="warning">AGENTS.md・CLAUDE.md・プリファレンス指示が変わります。［指示変更の内容を見る］で確認しましたか</p>}
