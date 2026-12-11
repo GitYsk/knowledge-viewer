@@ -13,6 +13,20 @@
         "notes_count": 10,
         "violations": 1
       }
+    },
+    "output_sizes": {
+      "Programs": {
+        "bytes": 6815744000,
+        "env_bytes": 291271111
+      },
+      "3D Models": {
+        "bytes": 1747627,
+        "env_bytes": 0
+      },
+      "PDFs": {
+        "bytes": 45511,
+        "env_bytes": 0
+      }
     }
   },
   {
@@ -36,7 +50,8 @@
     "date": "2026-12-03",
     "total_notes": 32,
     "total_violations": 10,
-    "per_purpose": {}
+    "per_purpose": {},
+    "output_sizes": null
   },
   {
     "report_id": "sample-3",
@@ -51,6 +66,20 @@
       "Design/Imaginary Meadow": {
         "notes_count": 10,
         "violations": 1
+      }
+    },
+    "output_sizes": {
+      "Programs": {
+        "bytes": 10905190400,
+        "env_bytes": 466033778
+      },
+      "3D Models": {
+        "bytes": 2796203,
+        "env_bytes": 0
+      },
+      "PDFs": {
+        "bytes": 72818,
+        "env_bytes": 0
       }
     }
   },
@@ -67,6 +96,20 @@
       "Design/Imaginary Meadow": {
         "notes_count": 10,
         "violations": 1
+      }
+    },
+    "output_sizes": {
+      "Programs": {
+        "bytes": 12268339200,
+        "env_bytes": 524288000
+      },
+      "3D Models": {
+        "bytes": 3145728,
+        "env_bytes": 0
+      },
+      "PDFs": {
+        "bytes": 81920,
+        "env_bytes": 0
       }
     }
   }

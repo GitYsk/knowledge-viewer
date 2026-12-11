@@ -1,7 +1,7 @@
 import type {Action,Draft,Proposal,Report} from './types';
 export const actionNames:Record<Action,string>={execute:'実行',rules:'指示変更',hold:'保留',reject:'却下',ignore:'修正不要'};
 export const actions=Object.keys(actionNames) as Action[];
-export const codes:Record<string,string>={R01:'notesが20個以上',R02:'AGENTS.mdが3,000字超',R03:'notesが1,500字超',R04:'decisions.mdが3,000字超',R05:'notesに.md以外のファイル',R06:'ファイル名の規則違反',R07:'見出しがテンプレートと違う',R08:'存在しないパスへの参照',R09:'索引とファイルの不一致',R10:'ファイルが多すぎるフォルダ',R11:'実行後も3回以上再発',J01:'不要そうなメモ',J02:'Outputsに移すべき内容',J03:'統合した方がよいnotes'};
+export const codes:Record<string,string>={R01:'notesが20個以上',R02:'AGENTS.mdが3,000字超',R03:'notesが1,500字超',R04:'decisions.mdが3,000字超',R05:'notesに.md以外のファイル',R06:'ファイル名の規則違反',R07:'見出しがテンプレートと違う',R08:'存在しないパスへの参照',R09:'索引とファイルの不一致',R10:'ファイルが多すぎるフォルダ',R11:'実行後も3回以上再発',J01:'不要そうなメモ',J02:'Outputsに移すべき内容',J04:'規則と運用のずれ',J03:'統合した方がよいnotes'};
 export const ruleIssues:Record<string,string>={missing:'指示が無い',ambiguous:'あいまい',contradictory:'矛盾',wrong:'誤り',not_read:'読まれない場所にある',ignored:'守られなかった'};
 export function allowed(p:Proposal,a:Action){if(!actions.includes(a))return false;return (p.status==='rejected'||p.status==='ignored')?['reject','execute','ignore'].includes(a):a!=='rules'||!!p.rule_change?.length;}
 export function initial(p:Proposal):Action{return allowed(p,p.default_action)?p.default_action:p.status==='rejected'?'reject':p.status==='ignored'?'ignore':'hold';}

@@ -22,7 +22,7 @@ export function SettingsHelp({tokenSaved}:{tokenSaved:boolean}){
    <li>登録済みのPCが毎週日曜0:00に点検し、報告書を作ります。PCの電源が切れていた場合は、次回起動時に作ります。</li>
    <li>［更新］を押し、「推移」「現状」で全体を見て、「提案」で項目ごとに判断します。読み終えた提案は「確認済み」にチェックします。</li>
    <li>「指示文」で件数を確認し、［コピーしてClaude Codeを開く］を押します。Claudeアプリで貼り付けて送信してください。</li>
-   <li>実行結果は翌週の「前回の実行結果」に出ます。すぐ確かめる場合は、ClaudeアプリでClaude Codeの報告を見ます。</li>
+   <li>実行結果は、Claude Codeの実行が終わった後に［更新］すると、この報告書に「実行済み」として表示されます。</li>
    <li>プリファレンス指示が変わったら、アプリの案内に従い、PCの <code>プリファレンス指示.txt</code> をClaudeの設定に貼り直します。</li>
   </ol></details>
   <details><summary>3. 「Claude Codeを開くURL（手動）」とは</summary>

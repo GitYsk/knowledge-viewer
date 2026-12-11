@@ -69,7 +69,8 @@
       "R06": 1,
       "R08": 1,
       "J01": 1,
-      "J02": 1
+      "J02": 1,
+      "J04": 1
     },
     "output_folders": [
       {
@@ -133,7 +134,111 @@
         "count": 1,
         "proposed": false
       }
-    ]
+    ],
+    "output_sizes": {
+      "measured_at": "2026-12-08T18:30:00+09:00",
+      "types": [
+        {
+          "type": "Programs",
+          "items": [
+            {
+              "name": "Fictional workspace with a long folder name that wraps on a phone",
+              "bytes": 1572864000,
+              "env_bytes": 104857600
+            },
+            {
+              "name": "Fictional project 2",
+              "bytes": 1468006400,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 3",
+              "bytes": 1363148800,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 4",
+              "bytes": 1258291200,
+              "env_bytes": 104857600
+            },
+            {
+              "name": "Fictional project 5",
+              "bytes": 1153433600,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 6",
+              "bytes": 1048576000,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 7",
+              "bytes": 943718400,
+              "env_bytes": 104857600
+            },
+            {
+              "name": "Fictional project 8",
+              "bytes": 838860800,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 9",
+              "bytes": 734003200,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 10",
+              "bytes": 629145600,
+              "env_bytes": 104857600
+            },
+            {
+              "name": "Fictional project 11",
+              "bytes": 524288000,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 12",
+              "bytes": 419430400,
+              "env_bytes": 0
+            },
+            {
+              "name": "Fictional project 13",
+              "bytes": 314572800,
+              "env_bytes": 104857600
+            }
+          ],
+          "unreadable": 0,
+          "bytes": 12268339200,
+          "env_bytes": 524288000
+        },
+        {
+          "type": "3D Models",
+          "items": [
+            {
+              "name": "Fictional sculpture",
+              "bytes": 3145728,
+              "env_bytes": 0
+            }
+          ],
+          "unreadable": 0,
+          "bytes": 3145728,
+          "env_bytes": 0
+        },
+        {
+          "type": "PDFs",
+          "items": [
+            {
+              "name": "Fictional papers",
+              "bytes": 81920,
+              "env_bytes": 0
+            }
+          ],
+          "unreadable": 0,
+          "bytes": 81920,
+          "env_bytes": 0
+        }
+      ]
+    }
   },
   "proposals": [
     {
@@ -632,6 +737,35 @@
         ],
         "rule_issue": "ambiguous"
       },
+      "rule_change": null
+    },
+    {
+      "id": "A11",
+      "key": "fictional-workflow",
+      "code": "J04",
+      "type": "sample",
+      "severity": "low",
+      "status": "new",
+      "default_action": "hold",
+      "purpose": "Design/Imaginary Garden",
+      "title": "架空の作業規則と実際の運用のずれを見直す",
+      "reason": "これはテスト専用の架空データです。実在するファイルの内容は含みません。",
+      "after": "架空の内容を読みやすく整理します。",
+      "excerpts": [
+        {
+          "path": "notes/fictional-log.md",
+          "before": "架空の変更前",
+          "after": "架空の変更後"
+        }
+      ],
+      "targets": [
+        {
+          "path": "Design/Imaginary Garden/notes/fictional-log.md",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "recurrence": null,
+      "cause": null,
       "rule_change": null
     }
   ],

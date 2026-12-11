@@ -12,6 +12,9 @@ export class Store extends Dexie{
    draft.reviewed ??= {};
    draft.openGroups ??= {};
   }));
+  this.version(3).stores(schema).upgrade(tx=>tx.table<Draft>('drafts').toCollection().modify(draft=>{
+   draft.choiceHistory ??= [{at:0,choices:draft.choices}];
+  }));
  }
 }
 export const db=new Store();

@@ -22,9 +22,26 @@ it('upgrades the version 1 database in place and retains credentials, snapshots,
  legacy.close();
  const upgraded=new Store(name);
  try{
-  expect(await upgraded.drafts.get(original.id)).toEqual({...original,reviewed:{},openGroups:{}});
-  expect(upgraded.verno).toBe(2);
+  expect(await upgraded.drafts.get(original.id)).toEqual({...original,reviewed:{},openGroups:{},choiceHistory:[{at:0,choices:original.choices}]});
+  expect(upgraded.verno).toBe(3);
   expect(await upgraded.settings.get('main')).toEqual(settings);
   expect(await upgraded.snapshots.get(snapshot.id)).toEqual(snapshot);
+ }finally{await upgraded.delete();}
+});
+
+it('retains existing review status, credentials and choices before adding version 3 fields',async()=>{
+ const {default:Dexie}=await import('dexie');
+ const {Store}=await import('../src/db');
+ const name='test-v2-migration';
+ const legacy=new Dexie(name);
+ legacy.version(2).stores({settings:'id',snapshots:'id',drafts:'id'});
+ const original={...blankDraft('report'),choices:{A01:'execute'},notes:{A01:'既存の備考'},reviewed:{A01:true},openGroups:{R01:true}};
+ const settings={...defaults,id:'main',token:'fictional-migration-token'};
+ await legacy.table('drafts').put(original);
+ await legacy.table('settings').put(settings);legacy.close();
+ const upgraded=new Store(name);
+ try{
+  expect(await upgraded.drafts.get('report')).toEqual({...original,choiceHistory:[{at:0,choices:original.choices}]});
+  expect(await upgraded.settings.get('main')).toEqual(settings);
  }finally{await upgraded.delete();}
 });

@@ -1,23 +1,29 @@
 import {useEffect,useRef,useState} from 'react';
 import {registerSW} from 'virtual:pwa-register';
-import type {Action,Draft,Settings,Snapshot} from './types';
+import type {Action,ChartSettings,Draft,ExecutionResult,Settings,Snapshot,ResultStatus} from './types';
 import {db,defaults,sourceKey,draftKey,blankDraft} from './db';
 import {connectionTest,load,LoadError,parseReport} from './api';
 import {actions,actionNames,allowed,chosen,claudeURL,errorMessage,filterProposals,groupProposals,codes,severityRank,severityLabels,instruction,initial,schemaSupported,severityFilters,statusFilters} from './logic';
 import {Chart} from './Chart';
+import {CapacityChart} from './CapacityChart';
+import {ResultBadge} from './ResultBadges';
+import {groupResults,resultLabels,resultMap,reviewCount,summarizeExecution,withChoices} from './results';
 import {Current} from './Current';
 import {ProposalCard} from './ProposalCard';
 import {SettingsHelp} from './SettingsHelp';
 import sampleRaw from '../tests/fixtures/latest.json';
 import sampleHistory from '../tests/fixtures/history.json';
+import sampleExecution from '../tests/fixtures/results/sample-2026-12-08.json';
 import pkg from '../package.json';
-const time=(s:string)=>new Date(s).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const defaultChart:ChartSettings={includeEnvironment:false,logarithmic:false};
+const time=(s:string)=>new Date(s).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'numeric',minute:'2-digit',hourCycle:'h23'});
 type Tab='推移'|'現状'|'提案'|'指示文'|'設定';
 export function App(){
  const [tab,setTab]=useState<Tab>('設定'),[settings,setSettings]=useState<Settings>(defaults),[form,setForm]=useState<Settings>(defaults);
  const [snap,setSnap]=useState<Snapshot>(),[draft,setDraft]=useState<Draft>(blankDraft('')),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
  const [message,setMessage]=useState(''),[storageMessage,setStorageMessage]=useState(''),[saveState,setSaveState]=useState('保存済み');
  const [sf,setSf]=useState('active'),[vf,setVf]=useState('all'),[update,setUpdate]=useState<null|(()=>Promise<void>)>(null),[manualCopy,setManualCopy]=useState(false);
+ const [reportFetchFailed,setReportFetchFailed]=useState(false);
  const [jumpTarget,setJumpTarget]=useState<{draftId:string;id:string}>();
  const pendingFocus=useRef(false);
  const copyRef=useRef<HTMLTextAreaElement>(null),draftRef=useRef(draft),snapRef=useRef(snap),settingsRef=useRef(settings);
@@ -28,12 +34,13 @@ export function App(){
  }
  async function show(next:Snapshot){
   await queue.current;
-  const d=await db.drafts.get(draftKey(next))??blankDraft(draftKey(next));
+  const key=draftKey(next);
+  const d=draftRef.current.id===key?draftRef.current:await db.drafts.get(key)??blankDraft(key);
   snapRef.current=next;setSnap(next);draftRef.current=d;setDraft(d);setSaveState('保存済み');
  }
  useEffect(()=>{
   let active=true;
-  (async()=>{try{const s=await db.settings.get('main')??defaults;if(!active)return;settingsRef.current=s;setSettings(s);setForm({...s,token:''});const cached=await db.snapshots.get(sourceKey(s));if(cached){await show(cached);setTab('推移');setMessage('保存済みの報告書を表示しています');}setReady(true);if(s.token)void refresh(s,cached);}catch{setReady(true);setStorageMessage('端末内ストレージを開けません。ブラウザの設定を確認してください。');}})();
+  (async()=>{try{const s=await db.settings.get('main')??defaults;if(!active)return;settingsRef.current=s;setSettings(s);setForm({...s,token:''});const cached=await db.snapshots.get(sourceKey(s));if(cached){await show(cached);setTab('推移');}setReady(true);if(s.token)void refresh(s,cached);}catch{setReady(true);setStorageMessage('端末内ストレージを開けません。ブラウザの設定を確認してください。');}})();
   const requestUpdate=registerSW({onNeedRefresh(){setUpdate(()=>async()=>{if(editing.current){setMessage('備考の入力を終えてから更新してください');return;}await queue.current;await requestUpdate(true);});},onOfflineReady(){}});
   return ()=>{active=false;};
  },[]);
@@ -46,9 +53,28 @@ export function App(){
    const next=await load(s,old);
    if(gen!==generation.current)return;
    await db.snapshots.put(next);await show(next);setTab(t=>t==='設定'?'推移':t);
-   setMessage(old?.report.report_id===next.report.report_id?'最新の報告書です':`新しい報告書があります（${time(next.report.generated_at)}）`);
-  }catch(e){if(gen!==generation.current)return;setMessage(errorMessage(e instanceof LoadError?e.status:422));}
+   setReportFetchFailed(false);
+   setMessage(old?.report.report_id===next.report.report_id?'最新の報告書です':'新しい報告書があります');
+  }catch(e){
+   if(gen!==generation.current)return;
+   const status=e instanceof LoadError?e.status:422;
+   setReportFetchFailed(true);
+   setMessage(status===0&&!oldReportFor(s)?'報告書を取得できませんでした。通信状況を確認してください':errorMessage(status));
+  }
   finally{if(gen===generation.current)setBusy(false);}
+ }
+ function oldReportFor(s:Settings){return snapRef.current?.source===sourceKey(s)&&!snapRef.current.sample;}
+ async function changeChart(chart:ChartSettings){
+  const next={...settingsRef.current,chart};
+  settingsRef.current=next;
+  setSettings(next);
+  setForm(current=>({...current,chart}));
+  try{
+   await db.transaction('rw',db.settings,async()=>{
+    const stored=await db.settings.get('main');
+    await db.settings.put({...stored??defaults,id:'main',chart});
+   });
+  }catch{setStorageMessage('グラフの設定を端末内に保存できませんでした');}
  }
  async function saveSettings(){
   setBusy(true);
@@ -57,7 +83,7 @@ export function App(){
    if(!s.owner||!s.repo||!s.branch){setMessage('所有者・リポジトリ・ブランチを入力してください');return;}
    if(s.claudeUrl&&!claudeURL(s.claudeUrl)){setMessage('URLは https://claude.ai/code/… の形式で入力してください');return;}
    await db.settings.put({...s,id:'main'});generation.current++;settingsRef.current=s;setSettings(s);setForm({...s,token:''});
-   if(snapRef.current?.source!==sourceKey(s)){snapRef.current=undefined;setSnap(undefined);draftRef.current=blankDraft('');setDraft(blankDraft(''));const saved=await db.snapshots.get(sourceKey(s));if(saved)await show(saved);}
+   if(snapRef.current?.source!==sourceKey(s)){setReportFetchFailed(false);snapRef.current=undefined;setSnap(undefined);draftRef.current=blankDraft('');setDraft(blankDraft(''));const saved=await db.snapshots.get(sourceKey(s));if(saved)await show(saved);}
    await navigator.storage?.persist?.().catch(()=>false);
    setMessage('設定を保存しました');
   }catch{setStorageMessage('設定を保存できません。ブラウザのストレージ設定を確認してください');}
@@ -66,7 +92,7 @@ export function App(){
  async function eraseToken(){
   try{const s={...settingsRef.current,token:''};await db.settings.put({...s,id:'main'});generation.current++;settingsRef.current=s;setSettings(s);setForm({...s,token:''});setMessage('トークンを消去しました');}catch{setStorageMessage('トークンを消去できませんでした');}
  }
- function choose(id:string,a:Action){persistDraft({...draftRef.current,choices:{...draftRef.current.choices,[id]:a}});}
+ function choose(id:string,a:Action){persistDraft(withChoices(draftRef.current,{...draftRef.current.choices,[id]:a}));}
  function note(id:string,value:string){persistDraft({...draftRef.current,notes:{...draftRef.current.notes,[id]:value}});}
  const r=snap?.report,visible=r?filterProposals(r.proposals,sf,vf):[];
  const groups=r?groupProposals(r.proposals,sf,vf):[];
@@ -76,6 +102,8 @@ export function App(){
    pendingFocus.current=false;
   }
  },[tab,jumpTarget,draft.id]);
+ const results=resultMap(snap?.execution);
+ const execution=summarizeExecution(snap?.execution,r?.proposals??[],draft);
  const text=r?instruction(r,draft):'';
  const url=claudeURL(r?.remote_control_url)??claudeURL(settings.claudeUrl);
  async function copy(open:boolean){
@@ -84,7 +112,7 @@ export function App(){
  }
  function bulk(a:Action|'reset'){
   const choices={...draftRef.current.choices};for(const p of visible){if(a==='reset')choices[p.id]=initial(p);else if(allowed(p,a))choices[p.id]=a;}
-  persistDraft({...draftRef.current,choices});
+  persistDraft(withChoices(draftRef.current,choices));
  }
  function setReviewed(ids:string[],checked:boolean){
   const reviewed={...draftRef.current.reviewed};
@@ -106,12 +134,16 @@ export function App(){
   setJumpTarget({draftId:draftRef.current.id,id});
   setSf('all');setVf('all');setTab('提案');
  }
- async function sample(){try{const s:Snapshot={id:'sample',source:'sample',sample:true,report:parseReport(sampleRaw),history:sampleHistory,fetchedAt:new Date().toISOString()};await show(s);setTab('推移');setMessage('架空データのサンプルを表示しています');}catch{setStorageMessage('サンプルを開けません。ストレージを確認してください');}}
+ async function sample(){try{const s:Snapshot={id:'sample',source:'sample',sample:true,execution:sampleExecution as ExecutionResult,report:parseReport(sampleRaw),history:sampleHistory,fetchedAt:new Date().toISOString()};await show(s);setTab('推移');setMessage('架空データのサンプルを表示しています');}catch{setStorageMessage('サンプルを開けません。ストレージを確認してください');}}
  return <div className="app" onFocusCapture={e=>{editing.current=e.target instanceof HTMLTextAreaElement;}} onBlurCapture={()=>{editing.current=false;}}>
- <header><div className="brand"><span className="mark">K</span><div><h1>Knowledge Report</h1><p>知識の状態を見て、次の一手を決める</p></div></div><div className="report-line"><span>{r?<>{snap?.sample&&<b>サンプル · </b>}{r.report_id}<br/>{time(r.generated_at)}</>:'報告書を接続してください'}</span><button disabled={busy||!ready} onClick={()=>void refresh()}>{busy?'読込中':'更新'}</button></div></header>
+ <header><div className="brand"><span className="mark">K</span><div><h1>Knowledge Report</h1><p>知識の状態を見て、次の一手を決める</p></div></div><div className="report-line"><span>{r?<><time dateTime={r.generated_at}>{time(r.generated_at)}</time>{execution&&snap?.execution&&<span className="execution-status">
+  {execution.complete?'✓ この報告書の実行は完了':'一部実行済み（実行 '+execution.done+'・飛ばした '+execution.skipped+'・失敗 '+execution.failed+(execution.pending?'・結果待ち '+execution.pending:'')+'）'}
+  <small>実行時刻 <time dateTime={snap.execution.executed_at}>{time(snap.execution.executed_at)}</time></small>
+ </span>}</>:'報告書を接続してください'}</span><button disabled={busy||!ready} onClick={()=>void refresh()}>{busy?'読込中':'更新'}</button></div></header>
  {update&&<aside className="update">新しいバージョンがあります <button onClick={()=>void update()}>アプリを更新</button></aside>}
  {message&&<p className="notice" role="status">{message}</p>}{storageMessage&&<p className="warning" role="alert">{storageMessage}</p>}
- {snap&&<p className="freshness">{time(snap.fetchedAt)}に取得した内容です{snap.sample?'（架空データ）':''}</p>}
+ {snap?.sample&&<p className="freshness">架空データ</p>}
+ {snap&&!snap.sample&&reportFetchFailed&&<p className="freshness">取得に失敗したため、{time(snap.fetchedAt)}に取得した内容を表示しています</p>}
  {r&&!schemaSupported(r.schema_version)&&<p className="warning" role="alert">アプリの更新が必要です。分かる範囲だけ表示しています。</p>}
  <main>
  {!ready?<p>端末内の保存内容を確認しています…</p>:<>
@@ -122,7 +154,7 @@ export function App(){
  <div className="buttons"><button className="primary" disabled={busy} onClick={()=>void saveSettings()}>設定を保存</button><button disabled={busy} onClick={()=>void eraseToken()}>トークンを消去</button><button disabled={busy||!settings.token} onClick={async()=>{setBusy(true);try{await connectionTest(settings);setMessage('接続に成功しました');}catch(e){setMessage(errorMessage(e instanceof LoadError?e.status:422));}finally{setBusy(false);}}}>接続テスト</button>{!settings.token&&<button onClick={()=>void sample()}>サンプルを表示</button>}</div>
  <SettingsHelp key={Boolean(settings.token)?'saved':'empty'} tokenSaved={Boolean(settings.token)}/><p className="version">アプリ v{pkg.version}</p></section>
  :!r?<section className="panel"><h2>報告書がありません</h2><p>設定から接続するか、架空データのサンプルを表示してください。</p><button onClick={()=>setTab('設定')}>設定を開く</button></section>
- :tab==='推移'?<><div className="overview"><div><small>notes総数</small><b>{r.metrics.purposes.reduce((n,p)=>n+p.notes_count,0)}</b></div><div><small>違反件数</small><b>{Object.values(r.metrics.violations_by_type).reduce((n,v)=>n+v,0)}</b></div></div><Chart history={snap!.history}/></>
+ :tab==='推移'?<><div className="overview"><div><small>notes総数</small><b>{r.metrics.purposes.reduce((n,p)=>n+p.notes_count,0)}</b></div><div><small>違反件数</small><b>{Object.values(r.metrics.violations_by_type).reduce((n,v)=>n+v,0)}</b></div></div><Chart history={snap!.history}/><CapacityChart sizes={r.metrics.output_sizes} history={snap!.history} settings={settings.chart??defaultChart} change={value=>void changeChart(value)}/></>
  :tab==='現状'?<Current report={r} jump={jump}/>
  :tab==='提案'?<><section className="panel"><h2>提案の判断</h2><div className="help"><p>実行＝修正する</p><p>指示変更＝修正し、さらに同じ問題が起きないよう指示（AGENTS.md・CLAUDE.md・プリファレンス指示など）を変える</p><p>保留＝今回は判断しない（次回また出る）</p><p>却下＝この方法では直さない（ファイルが変われば再提案）</p><p>修正不要＝このままでよい（今後は提案しない）</p><p>指示変更で、備考に「指示だけ」と書くと修正はせず指示だけ変える</p></div>
  <label>状態<select value={sf} onChange={e=>setSf(e.target.value)}>{statusFilters.map(([value,name])=><option key={value} value={value}>{name} {filterProposals(r.proposals,value,vf).length}件</option>)}</select></label>
@@ -133,12 +165,20 @@ export function App(){
   const highest=proposals.reduce((best,p)=>severityRank[p.severity]<severityRank[best]?p.severity:best,proposals[0].severity);
   const breakdown=actions.map(a=>({a,count:proposals.filter(p=>chosen(p,draft)===a).length})).filter(v=>v.count);
   const recurrences=proposals.filter(p=>p.recurrence).length;
-  return <section className="proposal-group" key={code}>
+  const reviewed=reviewCount(proposals,draft);
+  const allReviewed=proposals.length>0&&reviewed===proposals.length;
+  const outcome=groupResults(proposals,results);
+  const statuses=Object.keys(resultLabels) as ResultStatus[];
+  return <section className={'proposal-group'+(allReviewed?' group-reviewed':'')} key={code}>
    <button className="group-summary" aria-expanded={Boolean(open)} onClick={()=>toggleGroup(code)}>
     <strong>{codes[code]??code} · {proposals.length}件{proposals.length!==total&&'（全'+total+'件）'}</strong>
-    <span>最高 {severityLabels[highest]} · 指示変更可 {proposals.filter(p=>allowed(p,'rules')).length} · {recurrences>0&&('再発 '+recurrences+' · ')}確認済み {proposals.filter(p=>draft.reviewed?.[p.id]).length}/{proposals.length} · {breakdown.map(v=>actionNames[v.a]+v.count).join('・')}</span>
+    <span>最高 {severityLabels[highest]} · 指示変更可 {proposals.filter(p=>allowed(p,'rules')).length} · {recurrences>0&&('再発 '+recurrences+' · ')}{allReviewed?'✓ すべて確認済み':'確認済み '+reviewed+'/'+proposals.length} · {breakdown.map(v=>actionNames[v.a]+v.count).join('・')}</span>
+    {statuses.some(status=>outcome.cases[status]||outcome.rules[status])&&<div className="result-badges">
+     {statuses.map(status=>outcome.cases[status]>0&&<ResultBadge key={status} status={status} label={resultLabels[status]+' '+outcome.cases[status]}/>)}
+     {statuses.map(status=>outcome.rules[status]>0&&<ResultBadge key={'rule-'+status} status={status} label={'指示変更：'+resultLabels[status]+' '+outcome.rules[status]}/>)}
+    </div>}
    </button>
-   {open&&proposals.map(p=><ProposalCard key={p.id} p={p} d={draft} choose={choose} note={note} review={(id,checked)=>setReviewed([id],checked)} showDetail={jumpTarget?.draftId===draft.id&&jumpTarget.id===p.id}/>)}
+   {open&&proposals.map(p=><ProposalCard key={p.id} result={results.get(p.id)} p={p} d={draft} choose={choose} note={note} review={(id,checked)=>setReviewed([id],checked)} showDetail={jumpTarget?.draftId===draft.id&&jumpTarget.id===p.id}/>)}
   </section>;
  })}{!visible.length&&<p>該当する提案はありません</p>}</>
  :<section className="panel"><h2>Claude Codeへの指示文</h2><label>全体の備考<textarea rows={3} value={draft.general} onChange={e=>persistDraft({...draftRef.current,general:e.target.value})}/></label>

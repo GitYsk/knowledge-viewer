@@ -1,0 +1,24 @@
+{
+  "report_id": "sample-2026-12-08",
+  "executed_at": "2026-12-08T19:10:00+09:00",
+  "results": [
+    {
+      "id": "A02",
+      "result": "done",
+      "detail": "架空の整理が完了しました",
+      "rule_result": "done"
+    },
+    {
+      "id": "A03",
+      "result": "skipped",
+      "detail": "サンプル：対象の前提が変わりました"
+    },
+    {
+      "id": "A04",
+      "result": "failed",
+      "detail": "サンプル：ファイルを処理できませんでした",
+      "rule_result": "failed",
+      "rule_detail": "サンプル：指示の保存に失敗しました"
+    }
+  ]
+}

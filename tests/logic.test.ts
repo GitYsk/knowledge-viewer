@@ -25,8 +25,8 @@ describe('fixed command format',()=>{
  });
 });
 describe('filtering and sorting',()=>{
- it('places ignored last and sorts severity then ID',()=>{expect(sortProposals([...r.proposals].reverse()).map(p=>p.id)).toEqual(['A04','A01','A02','A05','A03','A06','A07','A10','A08','A09']);});
- it('combines filters and yields counts for each selection',()=>{expect(filterProposals(r.proposals,'active','all')).toHaveLength(8);expect(filterProposals(r.proposals,'new','high')).toHaveLength(3);expect(filterProposals(r.proposals,'reproposed','medium')).toHaveLength(0);expect(filterProposals(r.proposals,'recurring','all')).toHaveLength(2);});
+ it('places ignored last and sorts severity then ID',()=>{expect(sortProposals([...r.proposals].reverse()).map(p=>p.id)).toEqual(['A04','A01','A02','A05','A03','A06','A07','A10','A11','A08','A09']);});
+ it('combines filters and yields counts for each selection',()=>{expect(filterProposals(r.proposals,'active','all')).toHaveLength(9);expect(filterProposals(r.proposals,'new','high')).toHaveLength(3);expect(filterProposals(r.proposals,'reproposed','medium')).toHaveLength(0);expect(filterProposals(r.proposals,'recurring','all')).toHaveLength(2);});
 });
 it('detects unsupported schema and maps safe Japanese errors',()=>{expect(schemaSupported(1)).toBe(true);expect(schemaSupported(2)).toBe(false);expect(schemaSupported('1')).toBe(false);expect(errorMessage(422)).toContain('形式');expect(errorMessage(401)).toContain('期限切れ');expect(errorMessage(403)).toContain('Read-only');expect(errorMessage(404)).toContain('見つかりません');expect(errorMessage(0)).toContain('保存済み');});
 it('allows only Claude Code HTTPS URLs',()=>{expect(claudeURL('https://claude.ai/code/session')).toBeTruthy();for(const v of ['javascript:alert(1)','https://claude.ai.evil.test/code/x','http://claude.ai/code/x','https://name:secret@claude.ai/code/x'])expect(claudeURL(v)).toBeNull();});
@@ -54,5 +54,5 @@ it('keeps commands, decisions and filter counts independent of review state',()=
  const reviewed={...d,reviewed:{A02:true,A03:true},openGroups:{R10:true}};
  expect(instruction(r,reviewed)).toBe(instruction(r,d));
  expect(r.proposals.map(p=>chosen(p,reviewed))).toEqual(r.proposals.map(p=>chosen(p,d)));
- expect(groupProposals(r.proposals,'active','all').flatMap(g=>g.proposals)).toHaveLength(8);
+ expect(groupProposals(r.proposals,'active','all').flatMap(g=>g.proposals)).toHaveLength(9);
 });

@@ -1,4 +1,4 @@
-import type {HistoryPoint,Report,Settings,Snapshot} from './types';
+import type {ExecutionResult,HistoryPoint,Report,Settings,Snapshot} from './types';
 import {sourceKey} from './db';
 export class LoadError extends Error{constructor(public status:number){super('Report request failed');}}
 async function read(s:Settings,path:string){
@@ -22,11 +22,25 @@ export function parseReport(value:unknown):Report{
  }
  return {...raw,thresholds:{notes_count:20,agents_chars:3000,note_chars:1500,decisions_chars:3000,...raw.thresholds},skipped_purposes:raw.skipped_purposes??[],metrics:{purposes:[],other_agents:[],violations_by_type:{},output_folders:[],recurring:[],...raw.metrics},last_execution:raw.last_execution??null} as Report;
 }
+export async function loadExecution(s:Settings,reportId:string,previous?:ExecutionResult|null){
+ try{
+  const value=await read(s,'results/'+encodeURIComponent(reportId)+'.json') as ExecutionResult;
+  if(value?.report_id!==reportId||!Number.isFinite(Date.parse(value.executed_at))||!Array.isArray(value.results)||!value.results.every(row=>row&&/^A\d+$/.test(row.id)&&['done','skipped','failed'].includes(row.result))) throw new LoadError(422);
+  if(previous&&Date.parse(previous.executed_at)>Date.parse(value.executed_at))return previous;
+  return value;
+ }catch(error){
+  if(error instanceof LoadError&&error.status===404)return null;
+  return previous??null;
+ }
+}
 export async function load(s:Settings,previous?:Snapshot):Promise<Snapshot>{
  const report=parseReport(await read(s,'latest.json'));
- if(previous?.report.report_id===report.report_id)return {...previous,fetchedAt:new Date().toISOString()};
- const history=await read(s,'history.json') as HistoryPoint[];
+ const same=previous?.report.report_id===report.report_id;
+ const [history,execution]=await Promise.all([
+  same&&(!report.metrics.output_sizes||previous.report.metrics.output_sizes)?previous.history:read(s,'history.json') as Promise<HistoryPoint[]>,
+  loadExecution(s,report.report_id,same?previous.execution:undefined),
+ ]);
  if(!Array.isArray(history)||history.some(p=>typeof p.date!=='string'||typeof p.total_notes!=='number'||typeof p.total_violations!=='number'))throw new LoadError(422);
- return {id:sourceKey(s),source:sourceKey(s),report,history,fetchedAt:new Date().toISOString(),sample:false};
+ return {id:sourceKey(s),source:sourceKey(s),report,history,fetchedAt:new Date().toISOString(),sample:false,execution};
 }
 export async function connectionTest(s:Settings){return parseReport(await read(s,'latest.json'));}

@@ -1,4 +1,4 @@
-# Knowledge Viewer v0.2.0
+# Knowledge Viewer v0.3.0
 
 A mobile Japanese PWA for reading private Knowledge maintenance reports. The public repository contains fictional fixtures only. Report generation and Knowledge modification belong to the separate Claude Code implementation.
 

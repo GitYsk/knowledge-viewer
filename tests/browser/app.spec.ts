@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import report from '../fixtures/latest.json' with {type:'json'};
+import sampleResult from '../fixtures/results/sample-2026-12-08.json' with {type:'json'};
 import history from '../fixtures/history.json' with {type:'json'};
 const group=(page:import('@playwright/test').Page,name:RegExp)=>page.getByRole('button',{name}).and(page.locator('.group-summary'));
 const tab=(page:import('@playwright/test').Page,name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
@@ -41,12 +42,14 @@ test('mobile tabs, persisted decisions, clipboard, offline cache and report boun
  await page.route('https://api.github.com/**',route=>route.abort());
  await page.getByRole('button',{name:'更新',exact:true}).click();
  await expect(page.getByText('通信できません。保存済みの内容を表示しています',{exact:true})).toBeVisible();
- await expect(page.getByText(/に取得した内容です/)).toBeVisible();
+ await expect(page.getByText(/取得に失敗したため、.*に取得した内容を表示しています/)).toBeVisible();
  await page.unrouteAll();
  reportData={...report,report_id:'sample-next'};
  await page.route('https://api.github.com/**',route=>route.fulfill({json:route.request().url().includes('/history.json')?history:reportData}));
  await page.getByRole('button',{name:'更新',exact:true}).click();
- await expect(page.getByText('sample-next',{exact:false}).first()).toBeVisible();
+ await expect(page.getByText('新しい報告書があります',{exact:true})).toBeVisible();
+ await tab(page,'指示文');
+ await expect(page.locator('.instruction')).toContainText('sample-next');
  await page.getByRole('navigation').getByRole('button',{name:'提案',exact:true}).click();
  await page.getByRole('combobox',{name:'状態',exact:true}).selectOption('all');
  await expect(group(page,/^AGENTS\.mdが3,000字超/)).toHaveAttribute('aria-expanded','false');
@@ -75,7 +78,7 @@ test('sample mode, current tables, cause details and proposal links',async({page
  await expect(page.getByRole('article',{name:/^A02 /}).getByText('プログラムの修正が必要（Codexに依頼）',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=384)).toBe(true);
  await page.getByRole('navigation').getByRole('button',{name:'設定',exact:true}).click();
- await expect(page.getByText('アプリ v0.2.0',{exact:true})).toBeVisible();
+ await expect(page.getByText('アプリ v0.3.0',{exact:true})).toBeVisible();
 });
 test('manual copy fallback and no URL button',async({page})=>{
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('denied'))}}));
@@ -187,9 +190,10 @@ test('loads a version 1 database through the normal app entry point',async({page
   };
   request.onsuccess=()=>{request.result.close();resolve();};
   request.onerror=()=>reject(request.error);
- }),{source,draftId,report,history});
+ }),{source,draftId,report:{...report,metrics:{...report.metrics,output_sizes:undefined}},history:history.map(p=>({...p,output_sizes:undefined}))});
  await page.goto('./');
  await expect(page.getByRole('heading',{name:'蓄積と問題の推移'})).toBeVisible();
+ await expect(page.getByText('容量のデータはありません（次回の点検から集計されます）',{exact:true})).toBeVisible();
  await tab(page,'提案');
  const heading=group(page,/^ファイルが多すぎるフォルダ/);
  await expect(heading).toHaveAttribute('aria-expanded','false');
@@ -202,4 +206,94 @@ test('loads a version 1 database through the normal app entry point',async({page
  await expect(page.getByLabel('全体の備考')).toHaveValue('既存の全体備考');
  await tab(page,'設定');
  await expect(page.getByLabel('GitHubトークン',{exact:true})).toHaveAttribute('placeholder',/fict••/);
+});
+
+test('displays same-report results, a single report date, and failure-only cache notice',async({page})=>{
+ let status=404, resultRequests=0;
+ await page.route('https://api.github.com/**',route=>{
+  const url=route.request().url();
+  if(url.includes('/results/')){
+   resultRequests++;
+   return route.fulfill(status===200?{json:{...sampleResult,results:[sampleResult.results[0]]}}:{status});
+  }
+  return route.fulfill({json:url.includes('/history.json')?history:report});
+ });
+ await page.goto('./');
+ await page.getByLabel('GitHubトークン',{exact:true}).fill('fictional-browser-credential');
+ await page.getByRole('button',{name:'設定を保存',exact:true}).click();
+ await expect(page.getByText('設定を保存しました',{exact:true})).toBeVisible();
+ const refresh=page.getByRole('button',{name:'更新',exact:true});
+ await refresh.click();
+ await expect(page.getByRole('heading',{name:'蓄積と問題の推移'})).toBeVisible();
+ await expect(page.locator('header time')).toHaveCount(1);
+ await expect(page.locator('header')).not.toContainText(report.report_id);
+ await expect(page.locator('.freshness')).toHaveCount(0);
+ status=200;await refresh.click();
+ await expect(page.getByText('✓ この報告書の実行は完了',{exact:false})).toBeVisible();
+ await expect(page.locator('header time')).toHaveCount(2);
+ expect(resultRequests).toBe(2);
+ await tab(page,'提案');
+ const heading=group(page,/^ファイルが多すぎるフォルダ/);
+ await expect(heading).toContainText('指示変更：実行済み 1');
+ await heading.click();
+ const card=page.getByRole('article',{name:/^A02 /});
+ await expect(card.getByText('実行済み',{exact:true})).toBeVisible();
+ await expect(card.getByText('実行済みです。もう一度実行する場合のみ選んでください')).toBeVisible();
+ await expect(card.getByRole('button',{name:'実行',exact:true})).toBeEnabled();
+ status=503;await refresh.click();
+ await expect(page.getByText('✓ この報告書の実行は完了',{exact:false})).toBeVisible();
+ await expect(refresh).toBeEnabled();
+ await expect(page.locator('.freshness')).toHaveCount(0);
+ await page.route('https://api.github.com/**',route=>route.abort());
+ await refresh.click();
+ await expect(page.locator('.freshness')).toContainText('取得に失敗したため、');
+ await expect(page.getByText('✓ この報告書の実行は完了',{exact:false})).toBeVisible();
+});
+
+test('marks a group complete based on visible proposals, and restores its color when unchecked',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'サンプルを表示',exact:true}).click();
+ await tab(page,'提案');
+ const heading=group(page,/^ファイルが多すぎるフォルダ/);
+ const before=await heading.evaluate(el=>getComputedStyle(el).backgroundColor);
+ await heading.click();
+ const checkbox=page.getByRole('article',{name:/^A02 /}).getByRole('checkbox',{name:'確認済み'});
+ await checkbox.check();
+ await expect(heading).toContainText('確認済み 1/2');
+ await page.getByRole('combobox',{name:'重要度',exact:true}).selectOption('medium');
+ await expect(heading).toContainText('✓ すべて確認済み');
+ await expect(heading).not.toHaveCSS('background-color',before);
+ await checkbox.uncheck();
+ await expect(heading).toContainText('確認済み 0/1');
+ await expect(heading).toHaveCSS('background-color',before);
+});
+
+test('shows matching axis and series colors and both capacity charts at 384px',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'サンプルを表示',exact:true}).click();
+ for(const kind of ['notes','violations']){
+  const stroke=await page.getByTestId(kind+'-series').getAttribute('stroke');
+  await expect(page.getByTestId(kind+'-axis')).toHaveAttribute('stroke',stroke!);
+  const color=await page.getByTestId(kind+'-axis').evaluate(el=>getComputedStyle(el).stroke);
+  const axisName=kind==='notes'?'notes数':'違反件数';
+  await expect(page.getByRole('img',{name:'notes数と違反件数の推移'}).getByText(axisName,{exact:true})).toHaveCSS('fill',color);
+ }
+ const chart=page.getByRole('img',{name:'Outputsの種類ごとの容量の推移'});
+ await expect(chart).toBeVisible();
+ const programs=page.locator('.capacity-kind').filter({has:page.locator('summary').filter({hasText:'Programs'})});
+ await programs.locator('summary').click();
+ const programsColor=await page.locator('.capacity-legend').getByText('● Programs',{exact:true}).evaluate(el=>getComputedStyle(el).color);
+ await expect(programs.locator('.capacity-axis')).toHaveCSS('color',programsColor);
+ await expect(programs.getByText('その他（3項目）',{exact:true})).toBeVisible();
+ await programs.getByRole('button',{name:'すべて表示',exact:true}).click();
+ await expect(programs.locator('.capacity-bar')).toHaveCount(13);
+ await page.getByRole('combobox',{name:'環境フォルダ'}).selectOption('include');
+ await expect(programs.getByText('環境フォルダ',{exact:true})).toBeVisible();
+ await page.getByRole('combobox',{name:'容量の目盛り'}).selectOption('log');
+ await page.getByRole('combobox',{name:'容量を確認する日付'}).selectOption(history[1].report_id);
+ await expect(page.locator('.capacity-values')).toContainText('未集計');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(384);
+ await page.emulateMedia({colorScheme:'dark'});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(384);
+ await page.reload();await page.getByRole('button',{name:'サンプルを表示',exact:true}).click();
+ await expect(page.getByRole('combobox',{name:'環境フォルダ'})).toHaveValue('include');
+ await expect(page.getByRole('combobox',{name:'容量の目盛り'})).toHaveValue('log');
 });

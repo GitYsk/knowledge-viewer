@@ -1,7 +1,8 @@
-import type {Action,Draft,Proposal} from './types';
+import type {Action,Draft,Proposal,ResultEntry} from './types';
 import {actionNames,actions,allowed,chosen,codes,ruleIssues,toggleRulesOnly} from './logic';
+import {CardResults} from './ResultBadges';
 const severity={high:'高',medium:'中',low:'低'},status={new:'今回',reproposed:'再提案',rejected:'却下済み',ignored:'修正不要済み'};
-export function ProposalCard({p,d,choose,note,review,showDetail}:{review:(id:string,checked:boolean)=>void;showDetail:boolean;p:Proposal;d:Draft;choose:(id:string,a:Action)=>void;note:(id:string,value:string)=>void}){
+export function ProposalCard({p,d,choose,note,review,showDetail,result}:{result?:ResultEntry;review:(id:string,checked:boolean)=>void;showDetail:boolean;p:Proposal;d:Draft;choose:(id:string,a:Action)=>void;note:(id:string,value:string)=>void}){
  const a=chosen(p,d),c=p.cause;
  const reviewed=Boolean(d.reviewed?.[p.id]);
  const expanded=!reviewed||showDetail;
@@ -11,6 +12,7 @@ export function ProposalCard({p,d,choose,note,review,showDetail}:{review:(id:str
  {expanded&&!p.rule_change?.length&&<p className="muted">指示変更できない理由：原因が不明、または指示では防げない</p>}
  <div className="badges"><b>{p.id}</b><span className={'badge '+p.severity}>重要度 {severity[p.severity]}</span><span className="badge">{status[p.status]}</span>{p.recurrence&&<span className="badge high">実行後に{p.recurrence.count}回再発</span>}</div>
  <p className="muted">{codes[p.code]??p.code} · {p.purpose}</p><h2>{p.title} {reviewed&&<span className="badge">✓ 確認済み</span>}</h2>
+ {result&&<CardResults entry={result}/>}
  {expanded&&<>
  <section className="detail-box"><h3>理由</h3><p>{p.reason}</p></section>
  <section className="detail-box"><h3>変更後</h3><p>{p.after}</p></section>
